@@ -14,6 +14,11 @@ Read from the executable only. Nothing here has been seen in the game yet. Addre
 - The summon manager is one global object (0x57E06C8): mode +0x2C0, gauge maximum +0xA4, points a second +0x2CC, summon shown time +0x328, the summon that is out +0x330.
 - No reLink for Remake, so settings are a file.
 
+## Checked against an object dump of the running game (2026-12-22)
+The class's last reflected field, WarpPointMoveOnlyBattles, starts at +0x22E0, so the state and time at +0x24A0 are native fields past it, as in
+Rebirth. It has functions WarpToCachedLocation, SetDrawPause, RequestWarpTo and OnAppearNotify, which may help if a cut-scene leaves
+a summon hidden or in the air. UE4SS 4.0.0 runs on the Epic build, and package.loadlib works there.
+
 ## Not looked at yet
 MP cost, summon materia in normal slots, Dismiss Summon, Summon Freely and swapping, the HUD bar, `OnDLCSummonUltimateMagicEnd` (the DLC summons' ultimates), the Steam build.
 
