@@ -1,0 +1,1 @@
+{ "cmake": "path to cmake.exe that can drive Visual Studio 2022", "remakeExes": ["path to ff7remake_.exe"] }

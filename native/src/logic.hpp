@@ -1,0 +1,96 @@
+// What the mod does with each summon, apart from the game (Game is the real one in dllmain.cpp, a fake in the tests).
+#pragma once
+#include <cstdint>
+#include <map>
+
+namespace OGSM
+{
+    namespace State { enum : uint8_t { Fighting = 0, UltimateStart = 1, UltimatePlaying = 2, SentAway = 3, Leaving = 4, Remove = 5, Gone = 6 }; }
+    namespace Behavior { enum : uint8_t { BattleLoop = 2, DoNothing = 7 }; }
+
+    struct Summon { uint8_t state; float time; uint64_t id; };   // id: tells a new object at an old address apart
+
+    template <class Game> class Director
+    {
+    public:
+        enum class Phase { Arrived, Ultimate, After, Leaving, Vanilla };
+        struct Record { uint64_t id = 0; Phase phase = Phase::Arrived; float time = 0, waited = 0; uint8_t last = 0; };
+        explicit Director(Game& g) : game(g) {}
+        bool enabled = true;
+        float maxWait = 10;
+
+        // Before the game's own Update of this summon.
+        void Before(void* c, float dt)
+        {
+            const Summon s = game.Read(c);
+            auto it = records.find(c);
+            if (it == records.end() || it->second.id != s.id) {
+                if (records.size() > 32) records.clear();
+                Record r; r.id = s.id; r.time = s.time; r.last = s.state;
+                if (!enabled || s.state != State::Fighting || s.time <= 0) r.phase = Phase::Vanilla;
+                it = records.insert_or_assign(c, r).first;
+                game.Log(c, r.phase == Phase::Vanilla ? "seen; left to the game" : "arrived; ultimate first", r.time);
+            }
+            Record& r = it->second;
+            switch (r.phase) {
+            case Phase::Arrived:
+                if (s.state != State::Fighting) break;
+                r.waited += dt;
+                if (r.waited > maxWait) {   // the game won't start it: fight first, as unmodded
+                    r.phase = Phase::Vanilla;
+                    game.SetTime(c, r.time > r.waited ? r.time - r.waited : 0.1f);
+                    game.AllowOrders();
+                    game.Log(c, "the game held the ultimate too long; it keeps it for the end", r.waited);
+                } else game.SetTime(c, 0);
+                break;
+            case Phase::Ultimate:
+                if (s.state == State::Remove) Restore(c, r, "ultimate over; back to fighting");
+                break;
+            case Phase::After:
+                if (s.state != State::Fighting) { r.phase = Phase::Leaving; break; }
+                if (s.time <= dt + 0.02f) {
+                    r.phase = Phase::Leaving;
+                    game.SetTime(c, 0.01f);
+                    game.RequestReturn(c);
+                    game.Log(c, "its time ran out; it leaves (no second ultimate)", s.time);
+                }
+                break;
+            default: break;
+            }
+        }
+        // After it.
+        void After(void* c)
+        {
+            auto it = records.find(c);
+            if (it == records.end()) return;
+            Record& r = it->second;
+            const Summon s = game.Read(c);
+            if (s.state != r.last) { game.State(c, r.last, s.state, s.time); r.last = s.state; }
+            if (r.phase == Phase::Arrived && s.state == State::UltimateStart) { r.phase = Phase::Ultimate; game.Log(c, "ultimate started", r.waited); }
+        }
+        // The game removes the summon now. True: not yet, it goes back to fighting (an ultimate on the field has ended).
+        bool Removing(void* c)
+        {
+            auto it = records.find(c);
+            if (it == records.end()) return false;
+            Record& r = it->second;
+            const Summon s = game.Read(c);
+            if (r.id != s.id || s.state != State::Fighting || r.phase != Phase::Arrived || !game.InBattle()) return false;
+            Restore(c, r, "ultimate on the field over; back to fighting");
+            return true;
+        }
+
+    private:
+        void Restore(void* c, Record& r, const char* why)
+        {
+            game.SetState(c, State::Fighting);
+            game.SetTime(c, r.time);
+            game.SetBehavior(c, Behavior::BattleLoop);
+            game.AllowOrders();
+            r.phase = Phase::After;
+            game.Log(c, why, r.time);
+        }
+        Game& game;
+        std::map<void*, Record> records;
+    };
+}
