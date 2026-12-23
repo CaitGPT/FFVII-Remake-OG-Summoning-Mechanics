@@ -11,7 +11,7 @@ namespace OGSM
     enum class Gauge : int { Normal, Faster, AtOnce };
     struct Settings
     {
-        std::atomic<bool> enabled{true}, stay{true}, freely{false}, several{false}, noStagger{false}, bar{true}, trace{false};
+        std::atomic<bool> enabled{true}, stay{true}, freely{false}, several{false}, noStagger{false}, anySlot{true}, bar{true}, trace{false};
         std::atomic<Gauge> gauge{Gauge::Normal};
         std::atomic<float> faster{3}, maxWait{10};
     };
@@ -43,6 +43,7 @@ namespace OGSM
             else if (k == "summongauge") { ok = true; if (v == "normal") s.gauge = Gauge::Normal; else if (v == "faster") s.gauge = Gauge::Faster; else if (v == "atonce" || v == "at once") s.gauge = Gauge::AtOnce; else ok = false; }
             else if (k == "fastermultiplier") ok = number(s.faster, 1, 100);
             else if (k == "maxwaitseconds") ok = number(s.maxWait, 0.2f, 600);
+            else if (k == "summonsinanyslot") ok = flag(s.anySlot);
             else if (k == "restorebar") ok = flag(s.bar);
             else if (k == "trace") ok = flag(s.trace);
             if (!ok) bad += (bad.empty() ? "" : ", ") + line;

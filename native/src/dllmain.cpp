@@ -12,15 +12,17 @@
 #include "manager_sites.hpp"
 #include "settings.hpp"
 #include "sites.hpp"
+#include "slot_sites.hpp"
+#include "slots.hpp"
 
 namespace OGSM
 {
-    constexpr const char* Version = "0.2.0-test";
+    constexpr const char* Version = "0.3.0-test";
     std::filesystem::path dir;
     HANDLE file = INVALID_HANDLE_VALUE;
     void LogF(const char* fmt, ...)
     {
-        char b[600];
+        char b[1000];
         SYSTEMTIME t; GetSystemTime(&t);
         int n = std::snprintf(b, sizeof(b), "%02d:%02d:%02d.%03dZ ", t.wHour, t.wMinute, t.wSecond, t.wMilliseconds);
         va_list a; va_start(a, fmt); const int k = std::vsnprintf(b + n, sizeof(b) - n - 2, fmt, a); va_end(a);
@@ -129,17 +131,162 @@ namespace OGSM
         LogF("%p RemoveNow called, state %u", c, game.Read(c).state);
         if (!director.Removing(c)) remove_now(c);
     }
+    void InstallLate();
     using TickFn = bool(__fastcall*)(void*, float);
     TickFn tick = nullptr;
     bool __fastcall TickHook(void* s, float dt)
     {
         void* m = static_cast<char*>(s) - ms.delta;
+        InstallLate();
         if (dt > 0) manager.Before(m, dt);
         const bool r = tick(s, dt);
         if (dt > 0) manager.After(m, dt);
         return r;
     }
     Detour::Page page;
+
+    // Summon materia in normal slots.
+    Sites::SlotFound ss;
+    bool slotted = false, late = false;
+    char* Data() { return *reinterpret_cast<char**>(ss.data); }
+    struct Seen   // an open screen, and whether it is still the same object
+    {
+        void* object = nullptr; int32_t index = 0; uint64_t name = 0;
+        void Set(void* o) { object = o; index = At<int32_t>(o, 0xC); name = At<uint64_t>(o, 0x18); }
+        void* Get() const
+        {
+            if (!managed || !object || index < 0 || index >= *reinterpret_cast<int32_t*>(ms.objectCount)) return nullptr;
+            char* item = *reinterpret_cast<char**>(ms.objects) + size_t(index) * 0x18;
+            return At<void*>(item, 0) == object && !(At<uint32_t>(item, 8) & 0x30000000) && At<uint64_t>(object, 0x18) == name ? object : nullptr;
+        }
+    } mainScreen;
+    using BuildFn = void(__fastcall*)(void*);
+    BuildFn main_build = nullptr, quick_build = nullptr;
+    void Offer(void* menu, uint32_t all, uint32_t summons, const char* which)
+    {
+        if (!settings.anySlot) return;
+        const int n = ListAlso(At<GameList<int32_t>>(menu, all), At<GameList<int32_t>>(menu, summons), [](GameList<int32_t>& l) { reinterpret_cast<void(__fastcall*)(void*)>(ss.grow)(&l); });
+        LogF("%s: %d summon materia in the normal list", which, n);
+    }
+    void __fastcall MainBuildHook(void* menu) { InstallLate(); main_build(menu); mainScreen.Set(menu); Offer(menu, ss.mainAll, ss.mainSummons, "Materia & Equipment"); }
+    void __fastcall QuickBuildHook(void* menu) { InstallLate(); quick_build(menu); Offer(menu, ss.quickAll, ss.quickSummons, "quick materia menu"); }
+
+    // What the member carries: the summon slot's, then the weapon's and armour's. `known`: only those the game counts as equipped.
+    int CarriedBy(uint8_t member, Carried* c)
+    {
+        char* d = Data();
+        if (!d || member >= 8) return 0;
+        char* mgr = ManagerNow() ? static_cast<char*>(ManagerNow()) : nullptr;
+        int n = 0;
+        const auto add = [&](int32_t id) {
+            if (id < 0 || id >= 1000 || n >= CarriedMax) return;
+            char* rec = d + ss.records + size_t(id) * 0x20;
+            char* row = reinterpret_cast<char*(__fastcall*)(int32_t)>(ss.materiaRow)(At<int32_t>(rec, 4));
+            const uint8_t level = At<uint8_t>(rec, 0);
+            if (!row || At<uint8_t>(row, 0x11) != 4 || level < 1 || level > 5) return;
+            const uint64_t* spec = &At<uint64_t>(row, ss.rowSpec);
+            const uint64_t* name = reinterpret_cast<const uint64_t*(__fastcall**)(void*)>(ss.names)[level - 1](row);
+            if (!name) return;
+            uint64_t copy = *spec;
+            const bool fits = !mgr || !At<uint8_t>(mgr, ms.f.mode) || (At<uint32_t>(mgr, ss.mask) & reinterpret_cast<uint32_t(__fastcall*)(void*, const uint64_t*)>(ss.fit)(mgr, &copy));
+            if (!reinterpret_cast<const int32_t*(__fastcall*)(void*, uint8_t, const uint64_t*)>(ss.at[Sites::SLevel])(At<void*>(d, ss.stats), member, name)) return;
+            c[n++] = {spec, *name, fits};
+        };
+        add(At<int32_t>(d, ss.slots + member * 4u));
+        if (char* gear = At<char*>(d, ss.gear())) {
+            const int32_t count = At<int32_t>(gear, ss.gearCount); char* rec = At<char*>(gear, ss.gearRecords);
+            for (int32_t i = 0; rec && i < count && i < 4096; ++i, rec += 0x48)
+                if (At<uint8_t>(rec, 0x38) == member) if (char* sockets = At<char*>(rec, 0x28)) for (int k = 0; k < SocketsEach; ++k) add(At<int32_t>(sockets, 0x10 + k * 4));
+        }
+        return n;
+    }
+    using CommandsFn = void(__fastcall*)(GameList<Command>*, uint8_t, uint8_t, uint8_t);
+    CommandsFn get_commands = nullptr;
+    void __fastcall CommandsHook(GameList<Command>* out, uint8_t member, uint8_t kind, uint8_t flag)
+    {
+        get_commands(out, member, kind, flag);
+        if (kind != 3 || !settings.anySlot || !out || !Sane(*out)) return;
+        Carried c[CarriedMax]; uint64_t names[CarriedMax];
+        const int n = Listed(c, CarriedBy(member, c), names);
+        if (!n || (n == 1 && out->count == 1 && out->items[0].names[0] == names[0])) return;
+        out->count = 0;
+        for (int i = 0; i < n; ++i) {
+            const int32_t at = out->count++;
+            if (out->count > out->max) reinterpret_cast<void(__fastcall*)(void*)>(ss.at[Sites::SGrowCommands])(out);
+            out->items[at] = Command{1, 0, 0, 0, {names[i]}};
+        }
+    }
+    using OwnFn = const uint64_t*(__fastcall*)(uint8_t);
+    OwnFn own_summon = nullptr;
+    const uint64_t* __fastcall OwnHook(uint8_t member)
+    {
+        const uint64_t* own = own_summon(member);
+        if (!settings.anySlot) return own;
+        Carried c[CarriedMax];
+        const int i = OwnChoice(c, CarriedBy(member, c));
+        return i < 0 ? own : c[i].spec;
+    }
+    uint8_t SummonSlotOf(int32_t id) { return reinterpret_cast<uint8_t(__fastcall*)(int32_t)>(ss.at[Sites::SSlotOf])(id); }
+    using SocketFn = void(__fastcall*)(void*, int32_t, int32_t, int32_t);
+    SocketFn set_socket = nullptr;
+    void __fastcall SocketHook(void* gear, int32_t record, int32_t slot, int32_t id)
+    {
+        bool cleared = false;
+        if (id >= 0 && id < 1000)
+            if (const uint8_t m = SummonSlotOf(id); m < 8) { reinterpret_cast<void(__fastcall*)(uint8_t)>(ss.at[Sites::SClearSummon])(m); cleared = true; LogF("materia %d: out of member %u's summon slot, into gear %d slot %d", id, m, record, slot); }
+        set_socket(gear, record, slot, id);
+        if (cleared) if (void* menu = mainScreen.Get()) reinterpret_cast<void(__fastcall*)(void*)>(ss.at[Sites::SDrawSummon])(menu);
+    }
+    using SummonFn = void(__fastcall*)(uint8_t, int32_t);
+    SummonFn set_summon = nullptr;
+    void __fastcall SummonHook(uint8_t member, int32_t id)
+    {
+        bool cleared = false;
+        char* d = Data();
+        char* gear = d && id >= 0 && id < 1000 ? At<char*>(d, ss.gear()) : nullptr;
+        if (gear) {
+            const int32_t count = At<int32_t>(gear, ss.gearCount); char* rec = At<char*>(gear, ss.gearRecords);
+            for (int32_t i = 0; rec && i < count && i < 4096; ++i, rec += 0x48) {
+                char* sockets = At<char*>(rec, 0x28); bool here = false;
+                for (int k = 0; sockets && k < SocketsEach; ++k) here = here || At<int32_t>(sockets, 0x10 + k * 4) == id;
+                if (!here) continue;
+                const uint8_t wearer = At<uint8_t>(rec, 0x38);
+                reinterpret_cast<void(__fastcall*)(void*, int32_t)>(ss.at[Sites::SUnsocket])(rec, id);
+                if (wearer < 8) reinterpret_cast<void(__fastcall*)(uint8_t)>(ss.at[Sites::SRefresh])(wearer);
+                cleared = true; LogF("materia %d: out of gear %d, into member %u's summon slot", id, i, member);
+            }
+            if (cleared) reinterpret_cast<void(__fastcall*)(void*)>(ss.at[Sites::SShortcuts])(gear);
+        }
+        set_summon(member, id);
+        if (cleared) if (void* menu = mainScreen.Get()) {
+            const int32_t shown = At<int32_t>(menu, ss.shownIndex); const uint8_t* members = At<const uint8_t*>(menu, ss.shownMembers);
+            if (members && shown >= 0 && shown < 8) reinterpret_cast<void(__fastcall*)(void*, uint8_t)>(ss.at[Sites::SDrawSockets])(menu, members[shown]);
+        }
+    }
+    Detour::Hook hook_main, hook_quick, hook_commands, hook_own, hook_socket, hook_summon;
+    // Materia Loadouts finds SetSummon by its first bytes when the game starts, so these two go in later.
+    void InstallLate()
+    {
+        if (late || !slotted) return;
+        late = true;
+        std::string why = Detour::Install(hook_socket, page, ss.at[Sites::SSetSocket], "48 8B C4 44 89 40 18", 7, (void*)&SocketHook, (void**)&set_socket);
+        if (why.empty()) why = Detour::Install(hook_summon, page, ss.at[Sites::SSetSummon], "48 89 5C 24 08", 5, (void*)&SummonHook, (void**)&set_summon);
+        LogF("materia moves: %s", why.empty() ? "ready" : why.c_str());
+    }
+    std::string StartSlots(uintptr_t base)
+    {
+        if (!managed) return "the summon manager was not found";
+        if (std::string why = Sites::ResolveSlots(base, ss); !why.empty()) return why;
+        const struct { Detour::Hook& h; int at; const char* entry; void* to; void** from; } hooks[] = {
+            {hook_own, Sites::SOwn, "48 89 5C 24 08", (void*)&OwnHook, (void**)&own_summon},
+            {hook_commands, Sites::SCommands, "48 89 5C 24 08", (void*)&CommandsHook, (void**)&get_commands},
+            {hook_main, Sites::SMain, "48 89 5C 24 10", (void*)&MainBuildHook, (void**)&main_build},
+            {hook_quick, Sites::SQuick, "48 89 5C 24 10", (void*)&QuickBuildHook, (void**)&quick_build},
+        };
+        slotted = true;
+        for (const auto& h : hooks) if (std::string why = Detour::Install(h.h, page, ss.at[h.at], h.entry, 5, h.to, h.from); !why.empty()) return why;
+        return "";
+    }
     Detour::Hook hook_update, hook_remove, hook_tick;
 
     std::string Start()
@@ -156,6 +303,8 @@ namespace OGSM
         }
         managed = why.empty();
         LogF("%s", managed ? Sites::DescribeManager(base, ms).c_str() : ("gauge settings and the summon bar are off: " + why).c_str());
+        why = StartSlots(base);
+        LogF("%s", why.empty() ? Sites::DescribeSlots(base, ss).c_str() : ("summon materia in normal slots are off: " + why).c_str());
         return "";
     }
     void LoadSettings()
@@ -163,8 +312,8 @@ namespace OGSM
         std::ifstream in(dir.parent_path() / "OGSummoningMechanics.ini");
         const std::string bad = in ? Load(in, settings) : "no OGSummoningMechanics.ini: the defaults";
         if (!bad.empty()) LogF("settings: not understood: %s", bad.c_str());
-        LogF("settings: Enabled=%d AfterUltimate=%s SummonFreely=%d SeveralSummons=%d NoStagger=%d SummonGauge=%d FasterMultiplier=%.1f MaxWaitSeconds=%.1f RestoreBar=%d Trace=%d", settings.enabled.load(),
-            settings.stay ? "Stay" : "Leave", settings.freely.load(), settings.several.load(), settings.noStagger.load(), int(settings.gauge.load()), settings.faster.load(), settings.maxWait.load(), settings.bar.load(), settings.trace.load());
+        LogF("settings: Enabled=%d AfterUltimate=%s SummonsInAnySlot=%d SummonFreely=%d SeveralSummons=%d NoStagger=%d SummonGauge=%d FasterMultiplier=%.1f MaxWaitSeconds=%.1f RestoreBar=%d Trace=%d", settings.enabled.load(),
+            settings.stay ? "Stay" : "Leave", settings.anySlot.load(), settings.freely.load(), settings.several.load(), settings.noStagger.load(), int(settings.gauge.load()), settings.faster.load(), settings.maxWait.load(), settings.bar.load(), settings.trace.load());
     }
     DWORD WINAPI WatchSettings(void*)   // off the game's threads
     {

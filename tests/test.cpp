@@ -7,6 +7,8 @@
 #include <vector>
 #include "../native/src/logic.hpp"
 #include "../native/src/manager_sites.hpp"
+#include "../native/src/slot_sites.hpp"
+#include "../native/src/slots.hpp"
 using namespace OGSM;
 int bad = 0, n = 0;
 #define CHECK(x) do { ++n; if (!(x)) { ++bad; std::printf("FAIL %d: %s\n", __LINE__, #x); } } while (0)
@@ -98,6 +100,14 @@ void ManagerTests() {
     { World w; w.s.freely = true; w.I(0x320) = 0; w.U(0x2B0) = 0; w.Run(60); CHECK(w.U(0x2B0) == 0); }                                                           // a fight without summons
     { World w; w.c.widget = false; w.Call(); w.U(0x310) = 8; w.Run(1); w.mgr.wantBar = true; w.Run(1); CHECK(!w.c.shows); w.c.widget = true; w.Run(1); CHECK(w.c.shows == 1); w.U(0x2B0) = 0; w.Run(1); CHECK(w.c.hides == 1); }
 }
+void SlotTests() {
+    int32_t room[8] = {5, 7}, more[3] = {7, 9, 11}; GameList<int32_t> all{room, 2, 2}, summons{more, 3, 4}; int grown = 0;
+    CHECK(ListAlso(all, summons, [&](GameList<int32_t>& l) { ++grown; l.max = 8; }) == 2); CHECK(all.count == 4 && room[2] == 9 && room[3] == 11 && grown == 1);
+    CHECK(ListAlso(all, summons, [](GameList<int32_t>&) {}) == 0);
+    const uint64_t s1 = 1, s2 = 2; uint64_t out[CarriedMax];
+    const Carried c[] = {{&s1, 10, false}, {&s2, 20, true}, {&s2, 20, true}, {&s1, 30, true}};
+    CHECK(Listed(c, 4, out) == 2 && out[0] == 20 && out[1] == 30); CHECK(OwnChoice(c, 4) == 1); CHECK(OwnChoice(c, 1) == 0); CHECK(Listed(c, 1, out) == 0); CHECK(OwnChoice(c, 0) == -1);
+}
 void SettingsTests() {
     std::istringstream in("\xEF\xBB\xBF; x\n[a]\nEnabled = 0\r\nAfterUltimate=Leave\nSummonGauge=AtOnce\nFasterMultiplier=5\nNoStagger=2\nWhat=1\n"); Settings s; const std::string named = Load(in, s);
     CHECK(!s.enabled && !s.stay && s.gauge == Gauge::AtOnce && s.faster == 5 && !s.noStagger); CHECK(named == "NoStagger=2, What=1");
@@ -111,5 +121,6 @@ void Exe(const char* path) {
     Sites::Found r; const auto base = uintptr_t(img.data()); const std::string why = Sites::Resolve(base, r); CHECK(why.empty());
     std::printf("%s\n  %s\n", path, why.empty() ? Sites::Describe(base, r).c_str() : why.c_str());
     Sites::ManagerFound m; const std::string w2 = Sites::ResolveManager(base, m); CHECK(w2.empty()); std::printf("  %s\n", w2.empty() ? Sites::DescribeManager(base, m).c_str() : w2.c_str());
+    Sites::SlotFound k; const std::string w3 = Sites::ResolveSlots(base, k); CHECK(w3.empty()); std::printf("  %s\n", w3.empty() ? Sites::DescribeSlots(base, k).c_str() : w3.c_str());
 }
-int main(int a, char** v) { Cutscene(); Held(); Field(); NewAtSameAddress(); Off(); LastEnemy(); Leave(); NoEnemyYet(); ManagerTests(); SettingsTests(); for (int i = 1; i < a; ++i) Exe(v[i]); std::printf("%d checks, %d failed\n", n, bad); return bad != 0; }
+int main(int a, char** v) { Cutscene(); Held(); Field(); NewAtSameAddress(); Off(); LastEnemy(); Leave(); NoEnemyYet(); ManagerTests(); SlotTests(); SettingsTests(); for (int i = 1; i < a; ++i) Exe(v[i]); std::printf("%d checks, %d failed\n", n, bad); return bad != 0; }
