@@ -18,7 +18,7 @@ struct Fake {
     Summon s{0, 60, 1}; int orders = 0, returns = 0, ultimates = 0; uint8_t behavior = 2; bool hold = false, field = false;
     Summon Read(void*) { return s; } void SetTime(void*, float t) { s.time = t; } void SetState(void*, uint8_t v) { s.state = v; }
     void SetBehavior(void*, uint8_t b) { behavior = b; } void RequestReturn(void*) { s.state = 3; ++returns; } void AllowOrders() { orders = 1; }
-    bool enemies = true, canStay = true; int restored = 0; bool EnemiesLeft() { return enemies; } bool CanStay() { return canStay; } void Restored(void*) { ++restored; } void Log(void*, const char*, float) {} void State(void*, uint8_t, uint8_t, float) {}
+    bool enemies = true, canStay = true; int restored = 0; bool EnemiesLeft() { return enemies; } bool CanStay() { return canStay; } void Restored(void*) { ++restored; } bool Busy(void*) { return busy; } int shows = 0; void Show(void*) { ++shows; } void Held(void*) {} bool busy = false; void Log(void*, const char*, float) {} void State(void*, uint8_t, uint8_t, float) {}
     int playing = 0;
     void Update(float dt) {   // the game's Update, as read from its code
         switch (s.state) {
@@ -40,6 +40,10 @@ void Held() {
     CHECK(g.ultimates == 0); CHECK(g.s.time > 40 && g.s.time < 50); CHECK(g.orders == 1);
     g.hold = false; for (int i = 0; i < 1200; ++i) { d.Before(&c, 0.05f); g.Update(0.05f); d.After(&c); }
     CHECK(g.ultimates == 1); CHECK(g.s.state == 6);
+}
+void Busy() {   // a busy party: as long as it takes
+    Fake g; g.hold = g.busy = true; Director<Fake> d(g); int c; for (int i = 0; i < 500; ++i) { d.Before(&c, 0.05f); g.Update(0.05f); d.After(&c); } CHECK(!g.ultimates);
+    g.hold = g.busy = false; for (int i = 0; i < 3; ++i) { d.Before(&c, 0.05f); g.Update(0.05f); d.After(&c); } CHECK(g.ultimates == 1);
 }
 void Field() {
     Fake g; g.field = true; Director<Fake> d(g); int c; d.Before(&c, 0.05f); g.Update(0.05f); d.After(&c);
@@ -133,8 +137,9 @@ void Exe(const char* path) {
     auto* s = IMAGE_FIRST_SECTION(nt); for (int i = 0; i < nt->FileHeader.NumberOfSections; ++i) std::memcpy(img.data() + s[i].VirtualAddress, raw.data() + s[i].PointerToRawData, s[i].SizeOfRawData);
     Sites::Found r; const auto base = uintptr_t(img.data()); const std::string why = Sites::Resolve(base, r); CHECK(why.empty());
     std::printf("%s\n  %s\n", path, why.empty() ? Sites::Describe(base, r).c_str() : why.c_str());
+    const Sites::EngineSlots e = Sites::ResolveEngine(base); CHECK(e.restartLogic == 0x3f0 && e.setHidden == 0x2c0); std::printf("  engine 0x%x 0x%x\n", e.restartLogic, e.setHidden);
     Sites::ManagerFound m; const std::string w2 = Sites::ResolveManager(base, m); CHECK(w2.empty()); std::printf("  %s\n", w2.empty() ? Sites::DescribeManager(base, m).c_str() : w2.c_str());
     Sites::SlotFound k; const std::string w3 = Sites::ResolveSlots(base, k); CHECK(w3.empty()); std::printf("  %s\n", w3.empty() ? Sites::DescribeSlots(base, k).c_str() : w3.c_str());
     Sites::CommandFound q; const std::string w4 = Sites::ResolveCommands(base, k.at[Sites::SOwn], q); CHECK(w4.empty()); std::printf("  %s\n", w4.empty() ? Sites::DescribeCommands(base, q).c_str() : w4.c_str());
 }
-int main(int a, char** v) { Cutscene(); Held(); Field(); NewAtSameAddress(); Off(); LastEnemy(); Leave(); NoEnemyYet(); ManagerTests(); SlotTests(); CommandTests(); SettingsTests(); for (int i = 1; i < a; ++i) Exe(v[i]); std::printf("%d checks, %d failed\n", n, bad); return bad != 0; }
+int main(int a, char** v) { Cutscene(); Held(); Busy(); Field(); NewAtSameAddress(); Off(); LastEnemy(); Leave(); NoEnemyYet(); ManagerTests(); SlotTests(); CommandTests(); SettingsTests(); for (int i = 1; i < a; ++i) Exe(v[i]); std::printf("%d checks, %d failed\n", n, bad); return bad != 0; }

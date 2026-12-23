@@ -14,7 +14,7 @@ namespace OGSM
     {
     public:
         enum class Phase { Arrived, Ultimate, After, Leaving, Vanilla };
-        struct Record { uint64_t id = 0; Phase phase = Phase::Arrived; float time = 0, waited = 0; uint8_t last = 0; };
+        struct Record { uint64_t id = 0; Phase phase = Phase::Arrived; float time = 0, waited = 0, spent = 0, show = 0; uint8_t last = 0; };
         explicit Director(Game& g) : game(g) {}
         bool enabled = true, stay = true;
         float maxWait = 10;
@@ -36,12 +36,14 @@ namespace OGSM
             case Phase::Arrived:
                 if (s.state != State::Fighting) break;
                 if (!game.EnemiesLeft()) { game.SetTime(c, r.time); break; }   // at 0 with no enemy the game ends all summoning
-                r.waited += dt;
-                if (r.waited > maxWait) {   // the game won't start it: fight first, as unmodded
+                r.spent += dt;
+                // The party or the summon itself is in the middle of a command (1, 9): the gap comes, sooner or later.
+                if (!game.Busy(c)) r.waited += dt;
+                if (r.waited > maxWait || r.spent > r.time - 1) {   // the game won't start it: fight first, as unmodded
                     r.phase = Phase::Vanilla;
-                    game.SetTime(c, r.time > r.waited ? r.time - r.waited : 0.1f);
+                    game.SetTime(c, r.time > r.spent ? r.time - r.spent : 0.1f);
                     game.AllowOrders();
-                    game.Log(c, "the game held the ultimate too long; it keeps it for the end", r.waited);
+                    game.Log(c, "the game held the ultimate too long; it keeps it for the end", r.spent);
                 } else game.SetTime(c, 0);
                 break;
             case Phase::Ultimate:
@@ -50,6 +52,7 @@ namespace OGSM
                 break;
             case Phase::After:
                 if (s.state != State::Fighting) { r.phase = Phase::Leaving; break; }
+                if (r.show > 0) { r.show -= dt; game.Show(c); }   // the game hides it once more after the cut-scene
                 if (s.time <= dt + 0.02f) {
                     r.phase = Phase::Leaving;
                     game.SetTime(c, 0.01f);
@@ -68,7 +71,8 @@ namespace OGSM
             Record& r = it->second;
             const Summon s = game.Read(c);
             if (s.state != r.last) { game.State(c, r.last, s.state, s.time); r.last = s.state; }
-            if (r.phase == Phase::Arrived && s.state == State::UltimateStart) { r.phase = Phase::Ultimate; game.Log(c, "ultimate started", r.waited); }
+            if (r.phase == Phase::Arrived && s.state == State::UltimateStart) { r.phase = Phase::Ultimate; game.Log(c, "ultimate started", r.spent); }
+            if (r.phase == Phase::Arrived && s.state == State::Fighting) game.Held(c);
         }
         enum class Go { None, Return, Remove };
         Go asked = Go::None;   // Dismiss Summon, or a swap
@@ -104,6 +108,7 @@ namespace OGSM
             game.SetBehavior(c, Behavior::BattleLoop);
             game.AllowOrders();
             r.phase = Phase::After;
+            r.show = 2;
             game.Restored(c);
             game.Log(c, why, r.time);
         }

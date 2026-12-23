@@ -42,6 +42,7 @@ namespace OGSM
                 At<uint8_t>(m, f.ultimate) = 0;
                 if (set.freely) At<float>(m, f.wait) = 0;
             }
+            if (mode == 10 && Several() && At<int32_t>(m, f.max) > 0) { At<uint8_t>(m, f.ultimate) = 0; Switch(m, 1); game.Log("another summon: the gauge starts again"); }
             // Sent away before any ultimate: the game would wait for that ultimate for ever.
             if (mode == 6 && Several() && At<uint8_t>(m, f.leave) == 3 && !game.Alive(m, f.out)) {
                 game.HideBar(m); Switch(m, 7); game.Log("the summon left without an ultimate: the manager moves on");

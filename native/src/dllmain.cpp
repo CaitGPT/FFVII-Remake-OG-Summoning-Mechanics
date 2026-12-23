@@ -19,7 +19,7 @@
 
 namespace OGSM
 {
-    constexpr const char* Version = "0.5.0-test";
+    constexpr const char* Version = "0.5.2-test";
     std::filesystem::path dir;
     HANDLE file = INVALID_HANDLE_VALUE;
     void LogF(const char* fmt, ...)
@@ -74,6 +74,8 @@ namespace OGSM
         void* b = who ? At<void*>(who, ms.offBattleObject) : nullptr;
         return b && At<uint8_t>(b, ms.offLife) == 0xD;
     }
+    Sites::EngineSlots engine;
+    uint32_t brain_at = 0;   // the controller's BrainComponent
     struct Calls
     {
         bool Alive(void* m, uint32_t off) { return Resolve(At<int32_t>(m, off), At<int32_t>(m, off + 4)) != nullptr; }
@@ -121,7 +123,23 @@ namespace OGSM
             if (!managed) return true;
             return m && At<uint8_t>(m, ms.f.mode) && EnemyAlive() && !SummonerDown();
         }
-        void Restored(void*) { manager.wantBar = managed; }
+        bool Busy(void* c) { const uint32_t why = At<uint32_t>(c, sites.offReason) & 0x7FFFFFFF; return why == 1 || why == 9; }
+        void Show(void*)
+        {
+            void* m = ManagerNow();
+            void* pawn = m ? Resolve(At<int32_t>(m, ms.f.out), At<int32_t>(m, ms.f.out + 4)) : nullptr;
+            if (pawn && engine.setHidden) At<void(__fastcall*)(void*, bool)>(*static_cast<void**>(pawn), engine.setHidden)(pawn, false);
+        }
+        uint32_t held = 0;
+        void Held(void* c) { const uint32_t why = At<uint32_t>(c, sites.offReason) & 0x7FFFFFFF; if (why != held && settings.trace) LogF("%p the game holds the ultimate: reason %u", c, why); held = why; }
+        // The ultimate's cut-scene leaves the summon hidden, with its AI stopped.
+        void Restored(void* c)
+        {
+            manager.wantBar = managed;
+            void* brain = brain_at ? At<void*>(c, brain_at) : nullptr;
+            if (brain && engine.restartLogic) At<void(__fastcall*)(void*)>(*static_cast<void**>(brain), engine.restartLogic)(brain);
+            LogF("%p awake: %s", c, brain && engine.restartLogic ? "its AI runs" : "its AI NOT started");
+        }
         void Log(void* c, const char* what, float v) { LogF("%p %s (%.2f s), reason %u", c, what, v, At<uint32_t>(c, sites.offReason) & 0x7FFFFFFF); }
         void State(void* c, uint8_t a, uint8_t b, float t) { LogF("%p state %u -> %u, time %.2f, reason %u", c, a, b, t, At<uint32_t>(c, sites.offReason) & 0x7FFFFFFF); }
     } game;
@@ -175,7 +193,7 @@ namespace OGSM
     void __fastcall MainBuildHook(void* menu) { InstallLate(); main_build(menu); mainScreen.Set(menu); Offer(menu, ss.mainAll, ss.mainSummons, "Materia & Equipment"); }
     void __fastcall QuickBuildHook(void* menu) { InstallLate(); quick_build(menu); Offer(menu, ss.quickAll, ss.quickSummons, "quick materia menu"); }
 
-    // What the member carries: the summon slot's, then the weapon's and armour's. `known`: only those the game counts as equipped.
+    // What the member carries: the summon slot's, then the weapon's and armour's.
     int CarriedBy(uint8_t member, Carried* c)
     {
         char* d = Data();
@@ -193,7 +211,6 @@ namespace OGSM
             if (!name) return;
             uint64_t copy = *spec;
             const bool fits = !mgr || !At<uint8_t>(mgr, ms.f.mode) || (At<uint32_t>(mgr, ss.mask) & reinterpret_cast<uint32_t(__fastcall*)(void*, const uint64_t*)>(ss.fit)(mgr, &copy));
-            if (!reinterpret_cast<const int32_t*(__fastcall*)(void*, uint8_t, const uint64_t*)>(ss.at[Sites::SLevel])(At<void*>(d, ss.stats), member, name)) return;
             c[n++] = {spec, *name, fits};
         };
         add(At<int32_t>(d, ss.slots + member * 4u));
@@ -470,6 +487,7 @@ namespace OGSM
         };
         for (const auto& h : hooks) if (std::string why = Detour::Install(h.h, page, cs.at[h.at], h.entry, h.length, h.to, h.from); !why.empty()) return why;
         commanded = true;
+        brain_at = cs.offBlackboard - 0x18;   // AIController: BrainComponent, PerceptionComponent, ActionsComp, Blackboard
         return "";
     }
     Detour::Hook hook_main, hook_quick, hook_commands, hook_own, hook_socket, hook_summon;
@@ -505,6 +523,8 @@ namespace OGSM
         LogF("%s", Sites::Describe(base, sites).c_str());
         if (const std::string why = Detour::Install(hook_update, page, sites.update, "48 89 5C 24 18", 5, (void*)&UpdateHook, (void**)&update); !why.empty()) return "Update: " + why;
         if (const std::string why = Detour::Install(hook_remove, page, sites.removeNow, "48 89 5C 24 08", 5, (void*)&RemoveHook, (void**)&remove_now); !why.empty()) return "RemoveNow: " + why;
+        engine = Sites::ResolveEngine(base);
+        LogF("engine: RestartLogic slot 0x%x, SetActorHiddenInGame slot 0x%x", engine.restartLogic, engine.setHidden);
         std::string why = Sites::ResolveManager(base, ms);
         if (why.empty()) {
             manager.f = ms.f;
