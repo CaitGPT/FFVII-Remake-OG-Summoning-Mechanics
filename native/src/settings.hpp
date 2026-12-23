@@ -1,0 +1,52 @@
+// The settings file, OGSummoningMechanics.ini in the mod's folder: read at the start and again when it changes.
+#pragma once
+#include <atomic>
+#include <cctype>
+#include <cstdlib>
+#include <istream>
+#include <string>
+
+namespace OGSM
+{
+    enum class Gauge : int { Normal, Faster, AtOnce };
+    struct Settings
+    {
+        std::atomic<bool> enabled{true}, stay{true}, freely{false}, several{false}, noStagger{false}, bar{true}, trace{false};
+        std::atomic<Gauge> gauge{Gauge::Normal};
+        std::atomic<float> faster{3}, maxWait{10};
+    };
+    inline std::string Trim(std::string s)
+    {
+        while (!s.empty() && std::isspace((unsigned char)s.back())) s.pop_back();
+        size_t i = 0; while (i < s.size() && std::isspace((unsigned char)s[i])) ++i;
+        return s.substr(i);
+    }
+    inline std::string Lower(std::string s) { for (char& c : s) c = char(std::tolower((unsigned char)c)); return s; }
+    // Unknown names and bad values are left out, each named in the result.
+    inline std::string Load(std::istream& in, Settings& s)
+    {
+        std::string line, bad;
+        while (std::getline(in, line)) {
+            if (line.rfind("\xEF\xBB\xBF", 0) == 0) line.erase(0, 3);
+            line = Trim(line);
+            if (line.empty() || line[0] == ';' || line[0] == '#' || line[0] == '[') continue;
+            const size_t eq = line.find('=');
+            const std::string k = Lower(Trim(line.substr(0, eq))), v = eq == std::string::npos ? "" : Lower(Trim(line.substr(eq + 1)));
+            const auto flag = [&](std::atomic<bool>& to) { if (v == "1" || v == "on") to = true; else if (v == "0" || v == "off") to = false; else return false; return true; };
+            const auto number = [&](std::atomic<float>& to, float lo, float hi) { char* e; const float f = std::strtof(v.c_str(), &e); if (v.empty() || *e || !(f >= lo && f <= hi)) return false; to = f; return true; };
+            bool ok = false;
+            if (k == "enabled") ok = flag(s.enabled);
+            else if (k == "afterultimate") { ok = v == "stay" || v == "leave"; if (ok) s.stay = v == "stay"; }
+            else if (k == "summonfreely") ok = flag(s.freely);
+            else if (k == "severalsummons") ok = flag(s.several);
+            else if (k == "nostagger") ok = flag(s.noStagger);
+            else if (k == "summongauge") { ok = true; if (v == "normal") s.gauge = Gauge::Normal; else if (v == "faster") s.gauge = Gauge::Faster; else if (v == "atonce" || v == "at once") s.gauge = Gauge::AtOnce; else ok = false; }
+            else if (k == "fastermultiplier") ok = number(s.faster, 1, 100);
+            else if (k == "maxwaitseconds") ok = number(s.maxWait, 0.2f, 600);
+            else if (k == "restorebar") ok = flag(s.bar);
+            else if (k == "trace") ok = flag(s.trace);
+            if (!ok) bad += (bad.empty() ? "" : ", ") + line;
+        }
+        return bad;
+    }
+}

@@ -16,7 +16,7 @@ namespace OGSM
         enum class Phase { Arrived, Ultimate, After, Leaving, Vanilla };
         struct Record { uint64_t id = 0; Phase phase = Phase::Arrived; float time = 0, waited = 0; uint8_t last = 0; };
         explicit Director(Game& g) : game(g) {}
-        bool enabled = true;
+        bool enabled = true, stay = true;
         float maxWait = 10;
 
         // Before the game's own Update of this summon.
@@ -35,6 +35,7 @@ namespace OGSM
             switch (r.phase) {
             case Phase::Arrived:
                 if (s.state != State::Fighting) break;
+                if (!game.EnemiesLeft()) { game.SetTime(c, r.time); break; }   // at 0 with no enemy the game ends all summoning
                 r.waited += dt;
                 if (r.waited > maxWait) {   // the game won't start it: fight first, as unmodded
                     r.phase = Phase::Vanilla;
@@ -44,7 +45,8 @@ namespace OGSM
                 } else game.SetTime(c, 0);
                 break;
             case Phase::Ultimate:
-                if (s.state == State::Remove) Restore(c, r, "ultimate over; back to fighting");
+                if (s.state == State::Remove && !(stay && game.CanStay())) { r.phase = Phase::Leaving; game.Log(c, "ultimate over; it leaves", s.time); }
+                else if (s.state == State::Remove) Restore(c, r, "ultimate over; back to fighting");
                 break;
             case Phase::After:
                 if (s.state != State::Fighting) { r.phase = Phase::Leaving; break; }
@@ -75,7 +77,7 @@ namespace OGSM
             if (it == records.end()) return false;
             Record& r = it->second;
             const Summon s = game.Read(c);
-            if (r.id != s.id || s.state != State::Fighting || r.phase != Phase::Arrived || !game.InBattle()) return false;
+            if (r.id != s.id || s.state != State::Fighting || r.phase != Phase::Arrived || !stay || !game.CanStay()) return false;
             Restore(c, r, "ultimate on the field over; back to fighting");
             return true;
         }
@@ -88,6 +90,7 @@ namespace OGSM
             game.SetBehavior(c, Behavior::BattleLoop);
             game.AllowOrders();
             r.phase = Phase::After;
+            game.Restored(c);
             game.Log(c, why, r.time);
         }
         Game& game;

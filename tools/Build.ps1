@@ -7,6 +7,6 @@ if ($LASTEXITCODE) { throw 'configure failed' }
 & $config.cmake --build "$root\build\native" --config Release -- /m:2 /nodeReuse:false /v:minimal | Out-Host
 if ($LASTEXITCODE) { throw 'build failed' }
 $exes = @($config.remakeExes | Where-Object { Test-Path -LiteralPath $_ })
-& "$root\build\native\Release\ogsm_test.exe" @exes
+Push-Location $root; & "$root\build\native\Release\ogsm_test.exe" @exes; Pop-Location
 if ($LASTEXITCODE) { throw 'tests failed' }
 Get-FileHash "$root\build\native\Release\OGSummoningMechanics.dll" | Select-Object -ExpandProperty Hash
