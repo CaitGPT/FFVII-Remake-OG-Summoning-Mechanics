@@ -14,7 +14,7 @@ namespace OGSM
     {
     public:
         enum class Phase { Arrived, Ultimate, After, Leaving, Vanilla };
-        struct Record { uint64_t id = 0; Phase phase = Phase::Arrived; float time = 0, waited = 0, spent = 0, show = 0; uint8_t last = 0; };
+        struct Record { uint64_t id = 0; Phase phase = Phase::Arrived; float time = 0, waited = 0, spent = 0, show = 0, ended = 0; bool gaveUp = false; uint8_t last = 0; };
         explicit Director(Game& g) : game(g) {}
         bool enabled = true, stay = true;
         float maxWait = 10;
@@ -40,7 +40,7 @@ namespace OGSM
                 // The party or the summon itself is in the middle of a command (1, 9): the gap comes, sooner or later.
                 if (!game.Busy(c)) r.waited += dt;
                 if (r.waited > maxWait || r.spent > r.time - 1) {   // the game won't start it: fight first, as unmodded
-                    r.phase = Phase::Vanilla;
+                    r.phase = Phase::Vanilla; r.gaveUp = true;
                     game.SetTime(c, r.time > r.spent ? r.time - r.spent : 0.1f);
                     game.AllowOrders();
                     game.Log(c, "the game held the ultimate too long; it keeps it for the end", r.spent);
@@ -60,9 +60,19 @@ namespace OGSM
                     game.Log(c, "its time ran out; it leaves (no second ultimate)", s.time);
                 }
                 break;
+            case Phase::Vanilla:   // the game can hold the ultimate at the end too: the summon would stand there, and no other could come
+                if (!r.gaveUp || s.state != State::Fighting || s.time > 0) { r.ended = 0; break; }
+                r.ended += dt;
+                if (r.ended < LastWait) break;
+                r.phase = Phase::Leaving;
+                game.SetTime(c, 0.01f);
+                game.RequestReturn(c);
+                game.Log(c, "the game held its last ultimate too long; it leaves", r.ended);
+                break;
             default: break;
             }
         }
+        static constexpr float LastWait = 30;   // longer than any ultimate on the field takes
         // After it.
         void After(void* c)
         {
@@ -72,7 +82,12 @@ namespace OGSM
             const Summon s = game.Read(c);
             if (s.state != r.last) { game.State(c, r.last, s.state, s.time); r.last = s.state; }
             if (r.phase == Phase::Arrived && s.state == State::UltimateStart) { r.phase = Phase::Ultimate; game.Log(c, "ultimate started", r.spent); }
-            if (r.phase == Phase::Arrived && s.state == State::Fighting) game.Held(c);
+            if (r.phase == Phase::Arrived && s.state == State::Fighting) {
+                // 0 is only for the game's look at it: a summon left at 0 has an empty bar and does nothing. At 0 the game also
+                // refuses the party's orders to it.
+                if (game.Held(c)) game.AllowOrders();
+                game.SetTime(c, r.time - r.spent > 1 ? r.time - r.spent : 1);
+            }
         }
         // Back from its ultimate, and fighting.
         bool IsBack(void* c) const { auto it = records.find(c); return it != records.end() && it->second.phase == Phase::After; }
@@ -110,7 +125,7 @@ namespace OGSM
             game.SetBehavior(c, Behavior::BattleLoop);
             game.AllowOrders();
             r.phase = Phase::After;
-            r.show = 2;
+            r.show = 4;   // the drop from where the cut-scene ended can take 3 s
             game.Restored(c);
             game.Log(c, why, r.time);
         }

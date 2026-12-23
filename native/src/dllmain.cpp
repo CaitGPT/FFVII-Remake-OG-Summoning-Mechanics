@@ -20,7 +20,7 @@
 
 namespace OGSM
 {
-    constexpr const char* Version = "0.5.4-test";
+    constexpr const char* Version = "0.5.7-test";
     std::filesystem::path dir;
     HANDLE file = INVALID_HANDLE_VALUE;
     void LogF(const char* fmt, ...)
@@ -149,14 +149,19 @@ namespace OGSM
             static bool tried = false;
             if (!tried) {
                 tried = true;
-                const std::string why = Detour::Install(hook_hide, hide_page, uintptr_t(show), "4C 8B DC 56 48 81 EC 20 01 00 00", 11, (void*)&HideHook, (void**)&set_hidden);
+                const std::string why = Detour::Install(hook_hide, hide_page, uintptr_t(show), "44 0F B6 81 ?? 00 00 00 41 0F B6 C0 D0 E8 24 01", 14, (void*)&HideHook, (void**)&set_hidden);
                 LogF("hide calls: %s", why.empty() ? "watched" : why.c_str());
             }
             awake = pawn;
             show(pawn, false);
+            if (engine.resetHeight) {
+                void* a = static_cast<char*>(pawn) + engine.animator; void** t = *static_cast<void***>(a);
+                if (reinterpret_cast<bool(__fastcall*)(void*)>(t[7])(a)) reinterpret_cast<void(__fastcall*)(void*)>(engine.resetHeight)(reinterpret_cast<void*(__fastcall*)(void*)>(t[9])(a));
+            }
         }
         uint32_t held = 0;
-        void Held(void* c) { const uint32_t why = At<uint32_t>(c, sites.offReason) & 0x7FFFFFFF; if (why != held && settings.trace) LogF("%p the game holds the ultimate: reason %u", c, why); held = why; }
+        // Is it held (and not playing on the field, reason 7)?
+        bool Held(void* c) { const uint32_t why = At<uint32_t>(c, sites.offReason) & 0x7FFFFFFF; if (why != held && settings.trace) LogF("%p the game holds the ultimate: reason %u", c, why); held = why; return why && why != 7; }
         // The ultimate's cut-scene leaves the summon hidden, with its AI stopped.
         void Restored(void* c)
         {
@@ -550,7 +555,7 @@ namespace OGSM
         if (const std::string why = Detour::Install(hook_update, page, sites.update, "48 89 5C 24 18", 5, (void*)&UpdateHook, (void**)&update); !why.empty()) return "Update: " + why;
         if (const std::string why = Detour::Install(hook_remove, page, sites.removeNow, "48 89 5C 24 08", 5, (void*)&RemoveHook, (void**)&remove_now); !why.empty()) return "RemoveNow: " + why;
         engine = Sites::ResolveEngine(base);
-        LogF("engine: RestartLogic slot 0x%x, SetActorHiddenInGame slot 0x%x", engine.restartLogic, engine.setHidden);
+        LogF("engine: RestartLogic slot 0x%x, SetActorHiddenInGame slot 0x%x, height reset +0x%llx (+0x%x)", engine.restartLogic, engine.setHidden, engine.resetHeight ? (unsigned long long)(engine.resetHeight - uintptr_t(GetModuleHandleW(nullptr))) : 0ull, engine.animator);
         std::string why = Sites::ResolveManager(base, ms);
         if (why.empty()) {
             manager.f = ms.f;

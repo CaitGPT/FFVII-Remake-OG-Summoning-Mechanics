@@ -65,13 +65,19 @@ namespace OGSM::Sites
         return 0;
     }
     // Where two virtual functions of the engine are in their objects' tables, read from the script versions of them.
-    struct EngineSlots { uint32_t restartLogic = 0, setHidden = 0; };
+    inline uintptr_t Rel32(uintptr_t insn, size_t disp_at, size_t len) { return insn + len + uintptr_t(intptr_t(int32_t(U32(insn + disp_at)))); }
+    struct EngineSlots { uint32_t restartLogic = 0, setHidden = 0, animator = 0; uintptr_t resetHeight = 0; };
     inline EngineSlots ResolveEngine(uintptr_t base)
     {
         EngineSlots e;
         if (const uintptr_t r = ScriptFunction(base, "RestartLogic", "48 89 42 20 48 8B 01 48 FF A0 ?? ?? 00 00", 0x20)) e.restartLogic = U32(r + 10);
         else if (const uintptr_t r2 = ScriptFunction(base, "RestartLogic", "4C 89 42 20 48 8B 01 48 FF A0 ?? ?? 00 00", 0x20)) e.restartLogic = U32(r2 + 10);
         if (const uintptr_t h = ScriptFunction(base, "SetActorHiddenInGame", "48 8B 06 0F 95 C2 FF 90 ?? ?? 00 00", 0xE0)) e.setHidden = U32(h + 8);
+        // Character: "if (animator.has()) reset(animator.get())". A cut-scene leaves its character drawn at another height than it stands at.
+        if (const uintptr_t c = ScriptFunction(base, "ResetEndCutSceneCorrectionHeight", "48 8D 99 ?? ?? 00 00 45 33 C0 48 8B CB", 0x20)) {
+            const uintptr_t j = Scan::FirstIn(c, 0x40, "FF 50 38 84 C0 74 ?? 48 8B 03 48 8B CB FF 50 48 48 8B C8 48 83 C4 20 5B E9");
+            if (j) { e.animator = U32(c + 3); e.resetHeight = Rel32(j + 24, 1, 5); }
+        }
         return e;
     }
 
@@ -80,7 +86,6 @@ namespace OGSM::Sites
         uintptr_t update = 0, requestReturn = 0, removeNow = 0, setBehavior = 0, allowOrders = 0;
         uint32_t offState = 0, offTime = 0, offReason = 0;
     };
-    inline uintptr_t Rel32(uintptr_t insn, size_t disp_at, size_t len) { return insn + len + uintptr_t(intptr_t(int32_t(U32(insn + disp_at)))); }
 
     // Fills `f`; "" when everything was found and agrees, or why not.
     inline std::string Resolve(uintptr_t base, Found& f)
