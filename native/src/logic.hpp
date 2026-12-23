@@ -69,6 +69,7 @@ namespace OGSM
             default: break;
             }
         }
+        static constexpr float Quiet = 2;
         static constexpr float LastWait = 30;   // longer than any ultimate on the field takes
         // After it.
         void After(void* c)
@@ -80,9 +81,11 @@ namespace OGSM
             if (s.state != r.last) { game.State(c, r.last, s.state, s.time); r.last = s.state; }
             if (r.phase == Phase::Arrived && s.state == State::UltimateStart) { r.phase = Phase::Ultimate; game.Log(c, "ultimate started", r.spent); }
             if (r.phase == Phase::Arrived && s.state == State::Fighting) {
-                // 0 is only for the game's look at it: a summon left at 0 has an empty bar and does nothing. At 0 the game also
-                // refuses the party's orders to it.
-                if (game.Held(c)) game.AllowOrders();
+                // A summon left at 0 has an empty bar, does nothing and takes no orders. That is best while the wait is short:
+                // an attack of its own would make it longer. After Quiet, 0 is only for the game's look at it.
+                const bool held = game.Held(c);
+                if (r.spent <= Quiet) return;
+                if (held) game.AllowOrders();
                 game.SetTime(c, r.time - r.spent > 1 ? r.time - r.spent : 1);
             }
         }
