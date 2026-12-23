@@ -63,6 +63,38 @@ namespace OGSM::Scan
         return found;
     }
 
+    // The one match in .text of each of `n` patterns, in one walk (0: none, or more than one; `counts` says which). Candidates
+    // are looked up by the pattern's first two bytes in a row that are not wildcards.
+    inline void UniqueInTextAll(uintptr_t base, const char* const* patterns, size_t n, uintptr_t* found, int* counts)
+    {
+        std::vector<std::vector<int>> want(n);
+        std::vector<std::vector<uint16_t>> by(0x10000);
+        std::vector<size_t> lead(n);
+        size_t longest = 0, first = 0;
+        for (size_t i = 0; i < n; ++i) {
+            found[i] = 0; counts[i] = 0;
+            want[i] = Parse(patterns[i]);
+            size_t k = 0;
+            while (k + 1 < want[i].size() && (want[i][k] < 0 || want[i][k + 1] < 0)) ++k;
+            if (k + 1 >= want[i].size()) continue;
+            lead[i] = k;
+            if (k > first) first = k;
+            by[size_t(want[i][k]) | size_t(want[i][k + 1]) << 8].push_back(uint16_t(i));
+            if (want[i].size() > longest) longest = want[i].size();
+        }
+        std::vector<uint8_t> any(0x10000);
+        for (size_t k = 0; k < by.size(); ++k) any[k] = !by[k].empty();
+        const auto [start, size] = Text(base);
+        if (!start || size <= longest) return;
+        const uint8_t* last = start + size - longest;
+        for (const uint8_t* p = start + first; p <= last; ++p) {
+            const size_t k = size_t(p[0]) | size_t(p[1]) << 8;
+            if (!any[k]) continue;
+            for (const uint16_t i : by[k])
+                if (Matches(p - lead[i], want[i])) found[i] = ++counts[i] == 1 ? uintptr_t(p - lead[i]) : 0;
+        }
+    }
+
     // Guarded matching over a raw pattern (no C++ objects here, so __try is allowed).
     inline uintptr_t FirstInRaw(uintptr_t from, size_t span, const int* want, size_t n)
     {

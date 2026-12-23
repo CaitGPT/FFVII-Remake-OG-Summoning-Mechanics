@@ -51,11 +51,7 @@ namespace OGSM::Sites
     };
     inline std::string ResolveSlots(uintptr_t base, SlotFound& s)
     {
-        for (int i = 0; i < SlotSiteCount; ++i) {
-            int n = 0;
-            s.at[i] = Scan::UniqueInText(base, SlotPatterns[i].pattern, &n);
-            if (!s.at[i]) return std::string("pattern ") + SlotPatterns[i].name + ": " + std::to_string(n) + " matches";
-        }
+        if (std::string why = FindAll(base, SlotPatterns, s.at); !why.empty()) return why;
         const uintptr_t* a = s.at;
         s.mainAll = U32(a[SMainLists] + 3); s.mainSummons = U32(a[SMainLists] + 0x38);
         s.quickSummons = U32(a[SQuickLists] + 3); s.quickAll = U32(a[SQuickLists] + 0x22);

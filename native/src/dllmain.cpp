@@ -20,7 +20,7 @@
 
 namespace OGSM
 {
-    constexpr const char* Version = "0.5.3-test";
+    constexpr const char* Version = "0.5.4-test";
     std::filesystem::path dir;
     HANDLE file = INVALID_HANDLE_VALUE;
     void LogF(const char* fmt, ...)

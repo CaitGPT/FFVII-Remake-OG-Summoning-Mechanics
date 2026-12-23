@@ -49,11 +49,7 @@ namespace OGSM::Sites
     inline std::string ResolveManager(uintptr_t base, ManagerFound& r)
     {
         uintptr_t at[ManagerSiteCount]{};
-        for (int i = 0; i < ManagerSiteCount; ++i) {
-            int n = 0;
-            at[i] = Scan::UniqueInText(base, ManagerPatterns[i].pattern, &n);
-            if (!at[i]) return std::string("pattern ") + ManagerPatterns[i].name + ": " + std::to_string(n) + " matches";
-        }
+        if (std::string why = FindAll(base, ManagerPatterns, at); !why.empty()) return why;
         r.tick = at[MTick]; r.trigger = at[MTrigger]; r.summoner = at[MSummoner];
         const uint32_t d = r.delta = U32(at[MGone] + 37);
         if (Rel32(at[MGone] + 49, 1, 5) != r.tick) return "SummonGone does not reach the tick";

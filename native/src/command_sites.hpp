@@ -40,11 +40,7 @@ namespace OGSM::Sites
     };
     inline std::string ResolveCommands(uintptr_t base, uintptr_t ownSummon, CommandFound& c)
     {
-        for (int i = 0; i < CommandSiteCount; ++i) {
-            int n = 0;
-            c.at[i] = Scan::UniqueInText(base, CommandPatterns[i].pattern, &n);
-            if (!c.at[i]) return std::string("pattern ") + CommandPatterns[i].name + ": " + std::to_string(n) + " matches";
-        }
+        if (std::string why = FindAll(base, CommandPatterns, c.at); !why.empty()) return why;
         const uintptr_t* a = c.at;
         if (!Scan::At(a[CSummonGrey] + 0x57, "48 8D 35 ?? ?? ?? ?? 66 90 48 8B 0E 48 85 C9") || !Scan::At(ownSummon + 0x9C, "48 8D 35 ?? ?? ?? ?? 48 8B 0E 48 85 C9")) return "the tables are not where expected";
         c.abilities = Rel32(a[CSummonGrey] + 0x57, 3, 7); c.specs = Rel32(ownSummon + 0x9C, 3, 7);

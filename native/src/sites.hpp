@@ -32,31 +32,33 @@ namespace OGSM::Sites
     constexpr const char* Countdown = "F3 0F 10 8E ?? ?? 00 00 48 8B 88 ?? ?? 00 00 83 B9 ?? ?? ?? ?? 00 75 ?? F3 0F 5C CE F3 0F 11 8E ?? ?? 00 00 0F 57 C0 0F 2F C8 0F 87 ?? ?? ?? ?? 45 33 F6 C7 86 ?? ?? 00 00 00 00 00 80 33 D2 44 89 B6 ?? ?? 00 00 E8";
 
     inline uint32_t U32(uintptr_t at) { return *reinterpret_cast<const uint32_t*>(at); }
+    // Finds a whole table; "" or the first that has not exactly one match.
+    template <size_t N> std::string FindAll(uintptr_t base, const Site (&table)[N], uintptr_t* at)
+    {
+        const char* patterns[N]; int counts[N];
+        for (size_t i = 0; i < N; ++i) patterns[i] = table[i].pattern;
+        Scan::UniqueInTextAll(base, patterns, N, at, counts);
+        for (size_t i = 0; i < N; ++i) if (!at[i]) return std::string("pattern ") + table[i].name + ": " + std::to_string(counts[i]) + " matches";
+        return "";
+    }
     // The game's script functions are registered as {name, function}: the one of that name whose code matches, or 0.
     inline uintptr_t ScriptFunction(uintptr_t base, const char* name, const char* pattern, size_t span)
     {
         const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(base + reinterpret_cast<const IMAGE_DOS_HEADER*>(base)->e_lfanew);
         const auto* s = IMAGE_FIRST_SECTION(nt);
-        const uintptr_t preferred = nt->OptionalHeader.ImageBase;   // tests read the file, where pointers are not moved yet
+        const uint64_t preferred = nt->OptionalHeader.ImageBase;   // tests read the file, where pointers are not moved yet
+        const auto [text, text_size] = Scan::Text(base);
         const size_t len = std::strlen(name) + 1;
-        for (unsigned i = 0; i < nt->FileHeader.NumberOfSections; ++i) {
+        for (unsigned i = 0; i < nt->FileHeader.NumberOfSections; ++i) {   // both the names and the tables are in read-only data
             if (std::memcmp(s[i].Name, ".rdata", 6) != 0) continue;
             const char* from = reinterpret_cast<const char*>(base + s[i].VirtualAddress); const size_t size = s[i].Misc.VirtualSize;
-            for (const char* p = from; p + len < from + size; ++p) {
-                p = static_cast<const char*>(std::memchr(p, name[0], size_t(from + size - p) - len));
-                if (!p) break;
-                if (std::memcmp(p, name, len) != 0 || (p > from && p[-1])) continue;
-                for (unsigned k = 0; k < nt->FileHeader.NumberOfSections; ++k) {
-                    if (s[k].Characteristics & IMAGE_SCN_MEM_EXECUTE || s[k].Misc.VirtualSize < 16) continue;
-                    const auto* q = reinterpret_cast<const uint64_t*>(base + s[k].VirtualAddress);
-                    for (size_t n = s[k].Misc.VirtualSize / 8 - 1, at = 0; at < n; ++at) {
-                        if (q[at] != uint64_t(uintptr_t(p)) && q[at] != uint64_t(uintptr_t(p)) - base + preferred) continue;
-                        uint64_t f = q[at + 1];
-                        if (q[at] != uint64_t(uintptr_t(p))) f = f - preferred + base;
-                        const auto [text, text_size] = Scan::Text(base);
-                        if (f < uintptr_t(text) || f >= uintptr_t(text) + text_size) continue;
-                        if (const uintptr_t hit = Scan::FirstIn(uintptr_t(f), span, pattern)) return hit;
-                    }
+            const auto* q = reinterpret_cast<const uint64_t*>(from);
+            for (size_t at = 0; at + 1 < size / 8; ++at) {
+                for (const uint64_t origin : {uint64_t(base), preferred}) {
+                    const uint64_t p = q[at] - origin, f = q[at + 1] - origin + base;
+                    if (p < s[i].VirtualAddress || p + len >= s[i].VirtualAddress + size || f < uintptr_t(text) || f >= uintptr_t(text) + text_size) continue;
+                    if (std::memcmp(reinterpret_cast<const char*>(base + p), name, len) != 0) continue;
+                    if (const uintptr_t hit = Scan::FirstIn(uintptr_t(f), span, pattern)) return hit;
                 }
             }
         }
@@ -84,11 +86,7 @@ namespace OGSM::Sites
     inline std::string Resolve(uintptr_t base, Found& f)
     {
         uintptr_t at[SiteCount]{};
-        for (int i = 0; i < SiteCount; ++i) {
-            int n = 0;
-            at[i] = Scan::UniqueInText(base, Patterns[i].pattern, &n);
-            if (!at[i]) return std::string("pattern ") + Patterns[i].name + ": " + std::to_string(n) + " matches";
-        }
+        if (std::string why = FindAll(base, Patterns, at); !why.empty()) return why;
         f.update = at[Update]; f.requestReturn = at[RequestReturn]; f.removeNow = at[RemoveNow];
         f.setBehavior = at[SetBehavior]; f.allowOrders = at[AllowOrders];
         f.offState = U32(f.requestReturn + 4);
