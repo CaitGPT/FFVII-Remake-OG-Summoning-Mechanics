@@ -2,6 +2,7 @@
 #pragma once
 #include <atomic>
 #include <cctype>
+#include <cstdint>
 #include <cstdlib>
 #include <istream>
 #include <string>
@@ -18,6 +19,7 @@ namespace OGSM
         std::atomic<MpCost> mp{MpCost::On};
         std::atomic<Pace> pace{Pace::Normal};
         std::atomic<float> faster{3}, maxWait{10};
+        std::atomic<uint32_t> menuKey{0x300u | 'S'};   // Pack(Chord)
     };
     inline std::string Trim(std::string s)
     {
@@ -26,6 +28,25 @@ namespace OGSM
         return s.substr(i);
     }
     inline std::string Lower(std::string s) { for (char& c : s) c = char(std::tolower((unsigned char)c)); return s; }
+    // The key that opens the settings window: "Ctrl+Shift+S", "F8". key 0: not understood.
+    struct Chord { int key = 0; bool ctrl = false, shift = false, alt = false; };
+    inline Chord ParseChord(const std::string& text)   // `text` in lower case
+    {
+        Chord c; std::string part; int keys = 0;
+        for (size_t i = 0; i <= text.size(); ++i) {
+            if (i < text.size() && text[i] != '+') { if (text[i] != ' ') part += text[i]; continue; }
+            if (part == "ctrl") c.ctrl = true; else if (part == "shift") c.shift = true; else if (part == "alt") c.alt = true;
+            else {
+                ++keys;
+                if (part.size() == 1 && std::isalnum((unsigned char)part[0])) c.key = std::toupper((unsigned char)part[0]);
+                else if (part.size() > 1 && part[0] == 'f') { const int n = std::atoi(part.c_str() + 1); if (n >= 1 && n <= 12) c.key = 0x70 + n - 1; }
+                else if (part == "insert") c.key = 0x2D; else if (part == "home") c.key = 0x24; else if (part == "end") c.key = 0x23;
+            }
+            part.clear();
+        }
+        return keys == 1 && c.key ? c : Chord{};
+    }
+    inline uint32_t Pack(const Chord& c) { return uint32_t(c.key) | (c.ctrl ? 0x100u : 0) | (c.shift ? 0x200u : 0) | (c.alt ? 0x400u : 0); }
     // Unknown names and bad values are left out, each named in the result.
     inline std::string Load(std::istream& in, Settings& s)
     {
@@ -52,6 +73,7 @@ namespace OGSM
             else if (k == "breakdamagelimit") ok = flag(s.breakLimit);
             else if (k == "mpcost") { ok = true; if (v == "on" || v == "1") s.mp = MpCost::On; else if (v == "off" || v == "0") s.mp = MpCost::Off; else if (v == "1997 costs") s.mp = MpCost::Original; else ok = false; }
             else if (k == "attackpace") { ok = true; if (v == "normal") s.pace = Pace::Normal; else if (v == "fast") s.pace = Pace::Fast; else if (v == "fastest") s.pace = Pace::Fastest; else ok = false; }
+            else if (k == "menukey") { const uint32_t p = Pack(ParseChord(v)); ok = (p & 0xFF) != 0; if (ok) s.menuKey = p; }
             else if (k == "restorebar") ok = flag(s.bar);
             else if (k == "trace") ok = flag(s.trace);
             if (!ok) bad += (bad.empty() ? "" : ", ") + line;

@@ -19,7 +19,7 @@
 
 namespace OGSM
 {
-    constexpr const char* Version = "0.4.0-test";
+    constexpr const char* Version = "0.5.0-test";
     std::filesystem::path dir;
     HANDLE file = INVALID_HANDLE_VALUE;
     void LogF(const char* fmt, ...)
@@ -526,12 +526,28 @@ namespace OGSM
         LogF("settings: Enabled=%d AfterUltimate=%s SummonsInAnySlot=%d SummonFreely=%d SeveralSummons=%d NoStagger=%d SummonGauge=%d FasterMultiplier=%.1f MaxWaitSeconds=%.1f RestoreBar=%d Trace=%d", settings.enabled.load(),
             settings.stay ? "Stay" : "Leave", settings.anySlot.load(), settings.freely.load(), settings.several.load(), settings.noStagger.load(), int(settings.gauge.load()), settings.faster.load(), settings.maxWait.load(), settings.bar.load(), settings.trace.load());
     }
+    // The keys of the settings window (settings_window.lua): the one that opens it, and left and right, which the game's own
+    // key state may keep to itself while a window is open. Read off the game's threads, only while the game is in front.
+    std::atomic<bool> menu_wanted{false};
+    std::atomic<int> sideways{0};   // 1 left, 2 right
+    bool InFront() { DWORD pid = 0; GetWindowThreadProcessId(GetForegroundWindow(), &pid); return pid == GetCurrentProcessId(); }
+    void WatchKeys()
+    {
+        static bool was = true;
+        const auto down = [](int key) { return (GetAsyncKeyState(key) & 0x8000) != 0; };
+        const bool front = InFront();
+        const uint32_t k = settings.menuKey;
+        const bool now = front && down(int(k & 0xFF)) && down(VK_CONTROL) == ((k & 0x100) != 0) && down(VK_SHIFT) == ((k & 0x200) != 0) && down(VK_MENU) == ((k & 0x400) != 0);
+        if (now && !was) menu_wanted = true;
+        was = now;
+        sideways = front ? (down(VK_LEFT) ? 1 : 0) | (down(VK_RIGHT) ? 2 : 0) : 0;
+    }
     DWORD WINAPI WatchSettings(void*)   // off the game's threads
     {
         const std::filesystem::path p = dir.parent_path() / "OGSummoningMechanics.ini";
         std::error_code e; auto was = std::filesystem::last_write_time(p, e);
         for (;;) {
-            Sleep(2000);
+            for (int i = 0; i < 25; ++i) { Sleep(20); WatchKeys(); }
             const auto now = std::filesystem::last_write_time(p, e);
             if (!e && now != was) { was = now; LoadSettings(); }
         }
@@ -554,7 +570,10 @@ extern "C" __declspec(dllexport) int ogsm_start(void*)
     LoadSettings();
     const std::string why = Start();
     LogF(why.empty() ? "ready" : "off: %s", why.c_str());
-    if (why.empty()) if (HANDLE t = CreateThread(nullptr, 0, WatchSettings, nullptr, 0, nullptr)) CloseHandle(t);
+    if (HANDLE t = CreateThread(nullptr, 0, WatchSettings, nullptr, 0, nullptr)) CloseHandle(t);
     return 0;
 }
+// A Lua C function with at least 7 arguments: how many of them it hands back is the answer (1 left, 2 right, 4 the settings
+// key was pressed), so it needs nothing of Lua's own.
+extern "C" __declspec(dllexport) int ogsm_keys(void*) { return OGSM::sideways.load() | (OGSM::menu_wanted.exchange(false) ? 4 : 0); }
 BOOL APIENTRY DllMain(HMODULE, DWORD, LPVOID) { return TRUE; }

@@ -123,6 +123,7 @@ void CommandTests() {
 void SettingsTests() {
     std::istringstream in("\xEF\xBB\xBF; x\n[a]\nEnabled = 0\r\nAfterUltimate=Leave\nSummonGauge=AtOnce\nFasterMultiplier=5\nNoStagger=2\nWhat=1\n"); Settings s; const std::string named = Load(in, s);
     CHECK(!s.enabled && !s.stay && s.gauge == Gauge::AtOnce && s.faster == 5 && !s.noStagger); CHECK(named == "NoStagger=2, What=1");
+    CHECK(Pack(ParseChord("ctrl+shift+s")) == (0x300u | 'S')); CHECK(ParseChord("f8").key == 0x77); CHECK(!ParseChord("ctrl").key && !ParseChord("a+b").key && !ParseChord("fx").key);
     std::ifstream f("package/End/Binaries/Win64/ue4ss/Mods/OGSummoningMechanics/OGSummoningMechanics.ini"); Settings d; CHECK(bool(f)); CHECK(Load(f, d).empty()); CHECK(d.enabled && d.stay && !d.freely && d.gauge == Gauge::Normal && d.bar && !d.trace);
 }
 void Exe(const char* path) {
