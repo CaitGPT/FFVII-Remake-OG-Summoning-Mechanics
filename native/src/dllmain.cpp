@@ -14,10 +14,12 @@
 #include "sites.hpp"
 #include "slot_sites.hpp"
 #include "slots.hpp"
+#include "command_sites.hpp"
+#include "commands.hpp"
 
 namespace OGSM
 {
-    constexpr const char* Version = "0.3.0-test";
+    constexpr const char* Version = "0.4.0-test";
     std::filesystem::path dir;
     HANDLE file = INVALID_HANDLE_VALUE;
     void LogF(const char* fmt, ...)
@@ -125,13 +127,15 @@ namespace OGSM
     } game;
     Director<Game> director(game);
 
-    void __fastcall UpdateHook(void* c, float dt) { director.enabled = settings.enabled; director.stay = settings.stay; director.maxWait = settings.maxWait; director.Before(c, dt); update(c, dt); director.After(c); }
+    void AfterUpdate(void* c);
+    void __fastcall UpdateHook(void* c, float dt) { director.enabled = settings.enabled; director.stay = settings.stay; director.maxWait = settings.maxWait; director.Before(c, dt); update(c, dt); director.After(c); AfterUpdate(c); }
     void __fastcall RemoveHook(void* c)
     {
         LogF("%p RemoveNow called, state %u", c, game.Read(c).state);
         if (!director.Removing(c)) remove_now(c);
     }
     void InstallLate();
+    void TickCommands(void* m, float dt);
     using TickFn = bool(__fastcall*)(void*, float);
     TickFn tick = nullptr;
     bool __fastcall TickHook(void* s, float dt)
@@ -140,7 +144,7 @@ namespace OGSM
         InstallLate();
         if (dt > 0) manager.Before(m, dt);
         const bool r = tick(s, dt);
-        if (dt > 0) manager.After(m, dt);
+        if (dt > 0) { manager.After(m, dt); TickCommands(m, dt); }
         return r;
     }
     Detour::Page page;
@@ -263,6 +267,211 @@ namespace OGSM
             if (members && shown >= 0 && shown < 8) reinterpret_cast<void(__fastcall*)(void*, uint8_t)>(ss.at[Sites::SDrawSockets])(menu, members[shown]);
         }
     }
+
+    // Commands: MP costs, the Summon Abilities the mod adds, damage, attack pace.
+    Sites::CommandFound cs;
+    bool commanded = false;
+    uint64_t dismiss_name = 0, summon_names[SummonMpCount]{};
+    MpField mp_fields[SummonMpCount];
+    char* Row(uintptr_t tables, uint64_t name)   // three tables, the first that has it
+    {
+        for (int i = 0; name && i < 3; ++i)
+            if (void* t = reinterpret_cast<void**>(tables)[i])
+                if (char* r = At<char*(__fastcall*)(void*, uint64_t)>(*static_cast<void**>(t), 0x250)(t, name)) return r;
+        return nullptr;
+    }
+    namespace AbilityRow { constexpr uint32_t Name = 0x10, Help = 0x20, Type = 0x50, Target = 0x51, Atb = 0x54, Mp = 0x58, Select = 0x81; }
+    bool IsSummonCall(const char* row) { return row && static_cast<uint8_t>(row[AbilityRow::Select]) == 0x17; }
+    void MakeNames()
+    {
+        const auto make = [](const char* s) { uint64_t n = 0; reinterpret_cast<void*(__fastcall*)(uint64_t*, const char*, int)>(cs.at[Sites::CMakeName])(&n, s, 1); return n; };
+        dismiss_name = make("M_SMN_charge");
+        for (int i = 0; i < SummonMpCount; ++i) summon_names[i] = make(SummonMps[i].row);
+    }
+    void ApplyCosts()
+    {
+        for (int i = 0; i < SummonMpCount; ++i)
+            if (char* row = Row(cs.abilities, summon_names[i]); IsSummonCall(row)) {
+                int32_t& mp = At<int32_t>(row, AbilityRow::Mp);
+                const int32_t want = mp_fields[i].Value(mp, CostOf(SummonMps[i], settings.mp));
+                if (mp != want) { LogF("MP cost of %s: %d -> %d", SummonMps[i].row, mp, want); mp = want; }
+            }
+    }
+    int32_t CostFor(void* row, uint8_t member) { return reinterpret_cast<int32_t(__fastcall*)(void*, uint8_t)>(cs.at[Sites::CCostMember])(row, member); }
+    int32_t MpOf(uint8_t member) { return reinterpret_cast<int32_t(__fastcall*)(uint8_t)>(cs.at[Sites::CMemberMp])(member); }
+    struct FText { wchar_t* text; int32_t length, max; };
+    // The row for Dismiss Summon: one the game has but lists nowhere.
+    bool DismissReady()
+    {
+        static char* ready = nullptr;
+        char* row = Row(cs.abilities, dismiss_name);
+        if (!row) return false;
+        if (row == ready) return true;
+        // the language, from a summon's own name
+        const wchar_t* name = nullptr; int length = 0;
+        alignas(16) static char text[0x100]; FText none{};
+        std::memset(text, 0, sizeof(text));
+        if (char* summon = Row(cs.abilities, summon_names[2]))
+            if (auto* r = reinterpret_cast<FText*(__fastcall*)(void*, void*, void*)>(cs.at[Sites::CReadText])(text, summon + AbilityRow::Name, &none)) { name = r->text; length = r->length; }
+        const Words w = DismissWords(name, length);
+        const auto put = [&](uint32_t off, const wchar_t* s) { const int32_t n = int32_t(wcslen(s)) + 1; const FText t{const_cast<wchar_t*>(s), n, n}; reinterpret_cast<void(__fastcall*)(void*, const FText*)>(cs.at[Sites::CAssign])(row + off, &t); };
+        put(AbilityRow::Name, w.name); put(AbilityRow::Help, w.help);
+        At<int32_t>(row, AbilityRow::Atb) = 0; At<int32_t>(row, AbilityRow::Mp) = 0; At<uint8_t>(row, AbilityRow::Target) = 4;
+        ready = row; LogF("Dismiss Summon: its row is ready (%s)", w.name[0] == L'D' ? "English" : "Japanese");
+        return true;
+    }
+    using PageFn = void(__fastcall*)(void*);
+    PageFn ability_open = nullptr;
+    void __fastcall OpenHook(char* page)
+    {
+        char* menu = At<char*>(page, 0x10); void* m = ManagerNow();
+        char* actor = m && menu && !At<int32_t>(page, 8) ? static_cast<char*>(Resolve(At<int32_t>(m, ms.f.out), At<int32_t>(m, ms.f.out + 4))) : nullptr;
+        char* battle = actor ? At<char*>(actor, cs.offBattleObject) : nullptr;
+        char* spec = battle ? Row(cs.specs, At<uint64_t>(battle, cs.offSpecName)) : nullptr;
+        if (!spec) return ability_open(page);
+        auto& list = At<GameList<uint64_t>>(spec, 0xD8);   // AbilityID_Array
+        uint64_t names[16]; int n = 0;
+        if (!Sane(list) || list.count > 64) return ability_open(page);
+        for (int i = 0; i < list.count && n < 16; ++i) if (const char* r = Row(cs.abilities, list.items[i]); r && r[AbilityRow::Type]) names[n++] = list.items[i];
+        const int own = n;
+        if (settings.freely) {
+            const int32_t a = At<int32_t>(menu, 0x2C), i = a >= 0 ? a : At<int32_t>(menu, 0x28);
+            if (i >= 0 && i < At<int32_t>(menu, 0x10)) {
+                const uint8_t member = At<uint8_t>(At<char*>(menu, 8) + size_t(i) * 0xC8, 0x64);
+                Carried c[CarriedMax]; uint64_t more[CarriedMax];
+                for (int k = 0, count = Listed(c, CarriedBy(member, c), more); k < count && n < 15; ++k) names[n++] = more[k];
+            }
+        }
+        if (settings.dismiss && n < 16 && DismissReady()) names[n++] = dismiss_name;
+        if (n == own) return ability_open(page);
+        const GameList<uint64_t> game_list = list;
+        list = {names, n, n};
+        ability_open(page);
+        list = game_list;
+    }
+    using IssueFn = bool(__fastcall*)(void*, char*);
+    IssueFn issue = nullptr;
+    struct SwapCalls
+    {
+        void* Actor(uint8_t member)
+        {
+            void* world = reinterpret_cast<void*(__fastcall*)()>(Sites::Rel32(ms.summoner + 0xD, 1, 5))();
+            void* a = reinterpret_cast<void*(__fastcall*)(void*, void*, uint32_t, void*)>(Sites::Rel32(ms.summoner + 0x1E, 1, 5))(world, nullptr, member, nullptr);
+            return a && reinterpret_cast<bool(__fastcall*)(void*)>(Sites::Rel32(ms.summoner + 0x2E, 1, 5))(a) ? a : nullptr;
+        }
+        bool CanSummon(uint8_t member) { return reinterpret_cast<bool(__fastcall*)(void*, uint8_t)>(cs.at[Sites::CCanSummon])(ManagerNow(), member); }
+        bool CanPay(uint8_t member, uint64_t command) { return Actor(member) && reinterpret_cast<bool(__fastcall*)(uint8_t, uint64_t, uint8_t)>(cs.at[Sites::CCanPay])(member, command, 0); }
+        void Call(uint8_t member, uint64_t command)
+        {
+            void* a = Actor(member);
+            struct { void* object; char* counts; } self{At<void*>(a, cs.offBattleObject + 8), At<char*>(a, cs.offBattleObject + 0x10)};
+            if (self.counts) InterlockedIncrement(reinterpret_cast<volatile LONG*>(self.counts + 0xC));   // the request gives one back
+            reinterpret_cast<void(__fastcall*)(uint8_t, uint64_t, void*, uint8_t, uint64_t, uint8_t, uint8_t, uint64_t)>(cs.at[Sites::CRequest])(member, command, &self, 0, 0, 9, 0, 0);
+        }
+        void Log(const char* what) { LogF("%s", what); }
+    } swap_calls;
+    Swap<SwapCalls> swap(swap_calls);
+    bool __fastcall IssueHook(void* menu, char* entry)
+    {
+        if (entry && At<int32_t>(entry, 8) == 13) {
+            const uint64_t name = At<uint64_t>(entry, 0x38);
+            if (name == dismiss_name) { director.asked = Director<Game>::Go::Return; LogF("chosen: Dismiss Summon"); return true; }
+            if (IsSummonCall(Row(cs.abilities, name))) {
+                const uint8_t member = At<uint8_t>(entry, 4);
+                director.asked = Director<Game>::Go::Remove; swap.Ask(member, name); LogF("chosen: another summon, by member %u", member);
+                return true;
+            }
+        }
+        return issue(menu, entry);
+    }
+    void AfterUpdate(void* c) { if (director.Going(c) == Director<Game>::Go::Remove) remove_now(c); }
+    void SetPace(void* m)
+    {
+        char* actor = static_cast<char*>(Resolve(At<int32_t>(m, ms.f.out), At<int32_t>(m, ms.f.out + 4)));
+        void* c = actor ? At<void*>(actor, cs.offBattleObject - 8) : nullptr;   // its AI controller
+        if (!c) return;
+        static void* paced = nullptr; static float base = 0;
+        float& interval = At<float>(c, cs.offInterval);
+        if (paced != c) { if (settings.pace == Pace::Normal) return; paced = c; base = interval; }
+        const float want = settings.pace == Pace::Fast ? base * 0.5f : settings.pace == Pace::Fastest ? base * 0.1f : base;
+        if (interval == want || !(base > 0 && base < 100)) return;
+        interval = want;
+        if (void* bb = At<void*>(c, cs.offBlackboard)) {
+            const uint8_t key = reinterpret_cast<uint8_t(__fastcall*)(void*, const void*)>(cs.keyId)(bb, reinterpret_cast<const void*>(cs.keyName));
+            reinterpret_cast<void(__fastcall*)(void*, uint8_t, float)>(cs.setFloat)(bb, key, want);
+        }
+        LogF("attack pace: %.2f s between its own attacks", want);
+    }
+    void TickCommands(void* m, float dt)
+    {
+        if (!commanded) return;
+        static float since = 1;
+        if ((since += dt) >= 1) { since = 0; ApplyCosts(); if (At<uint8_t>(m, ms.f.mode) == 7) SetPace(m); }
+        swap.Tick(At<uint8_t>(m, ms.f.mode), dt);
+        if (At<uint8_t>(m, ms.f.mode) != 7 && At<uint8_t>(m, ms.f.mode) != 6) director.asked = Director<Game>::Go::None;
+    }
+    using GreyFn = bool(__fastcall*)(char*, const uint64_t*);
+    GreyFn summon_grey = nullptr, ability_grey = nullptr;
+    bool EnoughMp(char* page, const uint64_t* name)
+    {
+        char* row = Row(cs.abilities, *name); const uint8_t member = At<uint8_t>(page, 0x40);
+        return !IsSummonCall(row) || member >= 8 || CostFor(row, member) <= MpOf(member);
+    }
+    bool __fastcall SummonGreyHook(char* page, const uint64_t* name) { return summon_grey(page, name) && EnoughMp(page, name); }
+    bool __fastcall AbilityGreyHook(char* page, const uint64_t* name) { return ability_grey(page, name) && EnoughMp(page, name); }
+    using DrawFn = void(__fastcall*)(char*, void*, int32_t);
+    using TextFn = void(__fastcall*)(void*, char*, uint32_t);
+    DrawFn summon_draw = nullptr, ability_draw = nullptr;
+    TextFn row_text = nullptr;
+    char* drawn_page = nullptr; int32_t drawn_row = 0;
+    void Draw(DrawFn game_draw, char* page, void* widget, int32_t index) { drawn_page = page; drawn_row = index; game_draw(page, widget, index); drawn_page = nullptr; }
+    void __fastcall SummonDrawHook(char* page, void* widget, int32_t index) { Draw(summon_draw, page, widget, index); }
+    void __fastcall AbilityDrawHook(char* page, void* widget, int32_t index) { Draw(ability_draw, page, widget, index); }
+    void __fastcall TextHook(void* widgets, char* block, uint32_t kind)
+    {
+        if (drawn_page && block && !(kind & 0xFF)) {
+            const auto& list = At<GameList<Command>>(drawn_page, 0x20); const uint8_t member = At<uint8_t>(drawn_page, 0x40);
+            if (Sane(list) && drawn_row >= 0 && drawn_row < list.count && member < 8)
+                if (char* row = Row(cs.abilities, list.items[drawn_row].names[0]); IsSummonCall(row))
+                    if (const int32_t cost = CostFor(row, member); cost > 0) {
+                        At<int32_t>(block, 0x20) = cost; At<uint8_t>(block, 0x24) = 1; At<int32_t>(block, 0x58) = cost <= MpOf(member); kind = 1;
+                    }
+        }
+        row_text(widgets, block, kind);
+    }
+    using LimitFn = void(__fastcall*)(int32_t*, void*, void*, char*, uint8_t);
+    LimitFn limit_damage = nullptr;
+    void __fastcall LimitHook(int32_t* damage, void* attacker, void* target, char* hit, uint8_t flag)
+    {
+        const int32_t before = *damage;
+        limit_damage(damage, attacker, target, hit, flag);
+        if (before <= DamageLimit || *damage != DamageLimit || !settings.breakLimit || (hit && hit[8] == 1)) return;   // 1: MP damage
+        char* b = attacker ? At<char*>(attacker, cs.offBattleObject) : nullptr; void* m = ManagerNow();
+        const bool cutscene = m && At<uint8_t>(m, ms.f.ultimate) >= 5 && At<uint8_t>(m, ms.f.ultimate) <= 7;
+        *damage = DamageAfter(before, *damage, (b && b[cs.offIsSummon]) || cutscene);
+        if (settings.trace) LogF("damage: %d, cut to %d (%s)", before, *damage, cutscene ? "cut-scene" : b && b[cs.offIsSummon] ? "summon" : "not a summon");
+    }
+    Detour::Hook hook_open, hook_issue, hook_sgrey, hook_agrey, hook_sdraw, hook_adraw, hook_text, hook_limit;
+    std::string StartCommands(uintptr_t base)
+    {
+        if (!slotted) return "the materia code was not found";
+        if (std::string why = Sites::ResolveCommands(base, ss.at[Sites::SOwn], cs); !why.empty()) return why;
+        if (cs.offBattleObject != ms.offBattleObject) return "the battle object is not one field";
+        MakeNames();
+        const struct { Detour::Hook& h; int at; const char* entry; size_t length; void* to; void** from; } hooks[] = {
+            {hook_open, Sites::COpen, "40 55 41 57 48 8D 6C 24 B1", 9, (void*)&OpenHook, (void**)&ability_open},
+            {hook_issue, Sites::CIssue, "48 8B C4 48 89 48 08", 7, (void*)&IssueHook, (void**)&issue},
+            {hook_sgrey, Sites::CSummonGrey, "48 89 5C 24 10", 5, (void*)&SummonGreyHook, (void**)&summon_grey},
+            {hook_agrey, Sites::CAbilityGrey, "40 53 57 41 57", 5, (void*)&AbilityGreyHook, (void**)&ability_grey},
+            {hook_sdraw, Sites::CSummonDraw, "4C 8B DC 55 56", 5, (void*)&SummonDrawHook, (void**)&summon_draw},
+            {hook_adraw, Sites::CAbilityDraw, "4C 8B DC 55 41 54", 6, (void*)&AbilityDrawHook, (void**)&ability_draw},
+            {hook_text, Sites::CRowText, "4C 8B DC 55 53", 5, (void*)&TextHook, (void**)&row_text},
+            {hook_limit, Sites::CLimit, "40 53 56 41 54", 5, (void*)&LimitHook, (void**)&limit_damage},
+        };
+        for (const auto& h : hooks) if (std::string why = Detour::Install(h.h, page, cs.at[h.at], h.entry, h.length, h.to, h.from); !why.empty()) return why;
+        commanded = true;
+        return "";
+    }
     Detour::Hook hook_main, hook_quick, hook_commands, hook_own, hook_socket, hook_summon;
     // Materia Loadouts finds SetSummon by its first bytes when the game starts, so these two go in later.
     void InstallLate()
@@ -305,6 +514,8 @@ namespace OGSM
         LogF("%s", managed ? Sites::DescribeManager(base, ms).c_str() : ("gauge settings and the summon bar are off: " + why).c_str());
         why = StartSlots(base);
         LogF("%s", why.empty() ? Sites::DescribeSlots(base, ss).c_str() : ("summon materia in normal slots are off: " + why).c_str());
+        why = StartCommands(base);
+        LogF("%s", why.empty() ? Sites::DescribeCommands(base, cs).c_str() : ("MP costs, Dismiss Summon, swaps, damage and pace are off: " + why).c_str());
         return "";
     }
     void LoadSettings()

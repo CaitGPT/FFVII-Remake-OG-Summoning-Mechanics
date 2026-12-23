@@ -9,6 +9,8 @@
 #include "../native/src/manager_sites.hpp"
 #include "../native/src/slot_sites.hpp"
 #include "../native/src/slots.hpp"
+#include "../native/src/command_sites.hpp"
+#include "../native/src/commands.hpp"
 using namespace OGSM;
 int bad = 0, n = 0;
 #define CHECK(x) do { ++n; if (!(x)) { ++bad; std::printf("FAIL %d: %s\n", __LINE__, #x); } } while (0)
@@ -108,6 +110,16 @@ void SlotTests() {
     const Carried c[] = {{&s1, 10, false}, {&s2, 20, true}, {&s2, 20, true}, {&s1, 30, true}};
     CHECK(Listed(c, 4, out) == 2 && out[0] == 20 && out[1] == 30); CHECK(OwnChoice(c, 4) == 1); CHECK(OwnChoice(c, 1) == 0); CHECK(Listed(c, 1, out) == 0); CHECK(OwnChoice(c, 0) == -1);
 }
+struct SwapFake { bool can = false, pay = true; int called = 0; bool CanSummon(uint8_t) { return can; } bool CanPay(uint8_t, uint64_t) { return pay; } void Call(uint8_t m, uint64_t c) { CHECK(m == 2 && c == 77); ++called; } void Log(const char*) {} };
+void CommandTests() {
+    MpField f; CHECK(f.Value(0, 16) == 16); CHECK(f.Value(16, 16) == 16); CHECK(f.Value(16, 34) == 34); CHECK(f.Value(34, 0) == 0); CHECK(f.Value(0, 16) == 16); CHECK(f.Value(5, 16) == 5);   // another mod's 5 stays
+    CHECK(DamageAfter(50000, 9999, true) == 50000 && DamageAfter(500000, 9999, true) == 99999 && DamageAfter(50000, 9999, false) == 9999 && DamageAfter(80, 80, true) == 80);
+    SwapFake g; Swap<SwapFake> s(g); s.Ask(2, 77); s.Tick(7, 1); s.Tick(8, 1); s.Tick(4, 1); CHECK(!g.called); g.can = true; s.Tick(4, 1); CHECK(g.called == 1 && !s.Asked());
+    s.Ask(2, 77); s.Tick(0, 1); CHECK(!s.Asked()); s.Ask(2, 77); g.pay = false; for (int i = 0; i < 25; ++i) s.Tick(4, 1); CHECK(!s.Asked() && g.called == 1);
+    CHECK(DismissWords(L"Ifrit", 6).name[0] == L'D'); CHECK(DismissWords(L"\u30A4\u30D5\u30EA\u30FC\u30C8", 6).name[0] == L'\u53EC');
+    Fake k; Director<Fake> d(k); int c; const auto go = [&](int n) { auto r = Director<Fake>::Go::None; for (int i = 0; i < n; ++i) { d.Before(&c, 0.05f); k.Update(0.05f); d.After(&c); const auto w = d.Going(&c); if (w != Director<Fake>::Go::None) r = w; } return r; };
+    d.asked = Director<Fake>::Go::Return; CHECK(go(3) == Director<Fake>::Go::None && k.ultimates == 1); CHECK(go(20) == Director<Fake>::Go::Return && k.returns == 1 && k.s.state >= 3);   // waits for the ultimate's end
+}
 void SettingsTests() {
     std::istringstream in("\xEF\xBB\xBF; x\n[a]\nEnabled = 0\r\nAfterUltimate=Leave\nSummonGauge=AtOnce\nFasterMultiplier=5\nNoStagger=2\nWhat=1\n"); Settings s; const std::string named = Load(in, s);
     CHECK(!s.enabled && !s.stay && s.gauge == Gauge::AtOnce && s.faster == 5 && !s.noStagger); CHECK(named == "NoStagger=2, What=1");
@@ -122,5 +134,6 @@ void Exe(const char* path) {
     std::printf("%s\n  %s\n", path, why.empty() ? Sites::Describe(base, r).c_str() : why.c_str());
     Sites::ManagerFound m; const std::string w2 = Sites::ResolveManager(base, m); CHECK(w2.empty()); std::printf("  %s\n", w2.empty() ? Sites::DescribeManager(base, m).c_str() : w2.c_str());
     Sites::SlotFound k; const std::string w3 = Sites::ResolveSlots(base, k); CHECK(w3.empty()); std::printf("  %s\n", w3.empty() ? Sites::DescribeSlots(base, k).c_str() : w3.c_str());
+    Sites::CommandFound q; const std::string w4 = Sites::ResolveCommands(base, k.at[Sites::SOwn], q); CHECK(w4.empty()); std::printf("  %s\n", w4.empty() ? Sites::DescribeCommands(base, q).c_str() : w4.c_str());
 }
-int main(int a, char** v) { Cutscene(); Held(); Field(); NewAtSameAddress(); Off(); LastEnemy(); Leave(); NoEnemyYet(); ManagerTests(); SlotTests(); SettingsTests(); for (int i = 1; i < a; ++i) Exe(v[i]); std::printf("%d checks, %d failed\n", n, bad); return bad != 0; }
+int main(int a, char** v) { Cutscene(); Held(); Field(); NewAtSameAddress(); Off(); LastEnemy(); Leave(); NoEnemyYet(); ManagerTests(); SlotTests(); CommandTests(); SettingsTests(); for (int i = 1; i < a; ++i) Exe(v[i]); std::printf("%d checks, %d failed\n", n, bad); return bad != 0; }

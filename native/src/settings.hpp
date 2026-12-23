@@ -9,10 +9,14 @@
 namespace OGSM
 {
     enum class Gauge : int { Normal, Faster, AtOnce };
+    enum class MpCost : int { Off, On, Original };
+    enum class Pace : int { Normal, Fast, Fastest };
     struct Settings
     {
-        std::atomic<bool> enabled{true}, stay{true}, freely{false}, several{false}, noStagger{false}, anySlot{true}, bar{true}, trace{false};
+        std::atomic<bool> enabled{true}, stay{true}, freely{false}, several{false}, noStagger{false}, anySlot{true}, dismiss{true}, breakLimit{false}, bar{true}, trace{false};
         std::atomic<Gauge> gauge{Gauge::Normal};
+        std::atomic<MpCost> mp{MpCost::On};
+        std::atomic<Pace> pace{Pace::Normal};
         std::atomic<float> faster{3}, maxWait{10};
     };
     inline std::string Trim(std::string s)
@@ -44,6 +48,10 @@ namespace OGSM
             else if (k == "fastermultiplier") ok = number(s.faster, 1, 100);
             else if (k == "maxwaitseconds") ok = number(s.maxWait, 0.2f, 600);
             else if (k == "summonsinanyslot") ok = flag(s.anySlot);
+            else if (k == "dismisscommand") ok = flag(s.dismiss);
+            else if (k == "breakdamagelimit") ok = flag(s.breakLimit);
+            else if (k == "mpcost") { ok = true; if (v == "on" || v == "1") s.mp = MpCost::On; else if (v == "off" || v == "0") s.mp = MpCost::Off; else if (v == "1997 costs") s.mp = MpCost::Original; else ok = false; }
+            else if (k == "attackpace") { ok = true; if (v == "normal") s.pace = Pace::Normal; else if (v == "fast") s.pace = Pace::Fast; else if (v == "fastest") s.pace = Pace::Fastest; else ok = false; }
             else if (k == "restorebar") ok = flag(s.bar);
             else if (k == "trace") ok = flag(s.trace);
             if (!ok) bad += (bad.empty() ? "" : ", ") + line;

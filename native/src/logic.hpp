@@ -70,6 +70,20 @@ namespace OGSM
             if (s.state != r.last) { game.State(c, r.last, s.state, s.time); r.last = s.state; }
             if (r.phase == Phase::Arrived && s.state == State::UltimateStart) { r.phase = Phase::Ultimate; game.Log(c, "ultimate started", r.waited); }
         }
+        enum class Go { None, Return, Remove };
+        Go asked = Go::None;   // Dismiss Summon, or a swap
+        // After After(): what to do with this summon now. Remove: the caller removes it, and must not touch it afterwards.
+        Go Going(void* c)
+        {
+            auto it = records.find(c);
+            if (asked == Go::None || it == records.end()) return Go::None;
+            Record& r = it->second;
+            if (game.Read(c).state != State::Fighting || r.phase == Phase::Arrived || r.phase == Phase::Ultimate) return Go::None;
+            const Go now = asked; asked = Go::None; r.phase = Phase::Leaving;
+            game.Log(c, now == Go::Return ? "dismissed" : "leaves for another summon", 0);
+            if (now == Go::Return) { game.SetTime(c, 0.01f); game.RequestReturn(c); }
+            return now;
+        }
         // The game removes the summon now. True: not yet, it goes back to fighting (an ultimate on the field has ended).
         bool Removing(void* c)
         {
