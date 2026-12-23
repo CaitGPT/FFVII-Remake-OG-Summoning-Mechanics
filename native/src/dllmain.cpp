@@ -1,6 +1,7 @@
 // OG Summoning Mechanics for FINAL FANTASY VII REMAKE INTERGRADE. Loaded by Scripts\main.lua (package.loadlib), so it
 // needs no particular UE4SS version.
 #include <Windows.h>
+#include <intrin.h>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
@@ -19,7 +20,7 @@
 
 namespace OGSM
 {
-    constexpr const char* Version = "0.5.2-test";
+    constexpr const char* Version = "0.5.3-test";
     std::filesystem::path dir;
     HANDLE file = INVALID_HANDLE_VALUE;
     void LogF(const char* fmt, ...)
@@ -76,6 +77,21 @@ namespace OGSM
     }
     Sites::EngineSlots engine;
     uint32_t brain_at = 0;   // the controller's BrainComponent
+    // The cut-scene system goes on hiding the summon after its ultimate; for one that fights on, those calls are left out.
+    void* awake = nullptr;
+    using HideFn = void(__fastcall*)(void*, bool);
+    HideFn set_hidden = nullptr;
+    Detour::Hook hook_hide;
+    Detour::Page hide_page;
+    void __fastcall HideHook(void* actor, bool hide)
+    {
+        if (hide && actor && actor == awake) {
+            static uintptr_t told[8]{}; const uintptr_t from = uintptr_t(_ReturnAddress()) - uintptr_t(GetModuleHandleW(nullptr));
+            for (uintptr_t& t : told) { if (t == from) break; if (!t) { t = from; LogF("a call to hide the summon is left out (from +0x%llx)", (unsigned long long)from); break; } }
+            return;
+        }
+        set_hidden(actor, hide);
+    }
     struct Calls
     {
         bool Alive(void* m, uint32_t off) { return Resolve(At<int32_t>(m, off), At<int32_t>(m, off + 4)) != nullptr; }
@@ -128,7 +144,16 @@ namespace OGSM
         {
             void* m = ManagerNow();
             void* pawn = m ? Resolve(At<int32_t>(m, ms.f.out), At<int32_t>(m, ms.f.out + 4)) : nullptr;
-            if (pawn && engine.setHidden) At<void(__fastcall*)(void*, bool)>(*static_cast<void**>(pawn), engine.setHidden)(pawn, false);
+            if (!pawn || !engine.setHidden) return;
+            const HideFn show = At<HideFn>(*static_cast<void**>(pawn), engine.setHidden);
+            static bool tried = false;
+            if (!tried) {
+                tried = true;
+                const std::string why = Detour::Install(hook_hide, hide_page, uintptr_t(show), "4C 8B DC 56 48 81 EC 20 01 00 00", 11, (void*)&HideHook, (void**)&set_hidden);
+                LogF("hide calls: %s", why.empty() ? "watched" : why.c_str());
+            }
+            awake = pawn;
+            show(pawn, false);
         }
         uint32_t held = 0;
         void Held(void* c) { const uint32_t why = At<uint32_t>(c, sites.offReason) & 0x7FFFFFFF; if (why != held && settings.trace) LogF("%p the game holds the ultimate: reason %u", c, why); held = why; }
@@ -401,7 +426,7 @@ namespace OGSM
         }
         return issue(menu, entry);
     }
-    void AfterUpdate(void* c) { if (director.Going(c) == Director<Game>::Go::Remove) remove_now(c); }
+    void AfterUpdate(void* c) { if (awake && !director.IsBack(c)) awake = nullptr; if (director.Going(c) == Director<Game>::Go::Remove) remove_now(c); }
     void SetPace(void* m)
     {
         char* actor = static_cast<char*>(Resolve(At<int32_t>(m, ms.f.out), At<int32_t>(m, ms.f.out + 4)));
@@ -425,6 +450,7 @@ namespace OGSM
         static float since = 1;
         if ((since += dt) >= 1) { since = 0; ApplyCosts(); if (At<uint8_t>(m, ms.f.mode) == 7) SetPace(m); }
         swap.Tick(At<uint8_t>(m, ms.f.mode), dt);
+        if (At<uint8_t>(m, ms.f.mode) != 7) awake = nullptr;
         if (At<uint8_t>(m, ms.f.mode) != 7 && At<uint8_t>(m, ms.f.mode) != 6) director.asked = Director<Game>::Go::None;
     }
     using GreyFn = bool(__fastcall*)(char*, const uint64_t*);

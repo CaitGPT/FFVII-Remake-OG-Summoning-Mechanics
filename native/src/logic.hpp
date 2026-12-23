@@ -74,6 +74,8 @@ namespace OGSM
             if (r.phase == Phase::Arrived && s.state == State::UltimateStart) { r.phase = Phase::Ultimate; game.Log(c, "ultimate started", r.spent); }
             if (r.phase == Phase::Arrived && s.state == State::Fighting) game.Held(c);
         }
+        // Back from its ultimate, and fighting.
+        bool IsBack(void* c) const { auto it = records.find(c); return it != records.end() && it->second.phase == Phase::After; }
         enum class Go { None, Return, Remove };
         Go asked = Go::None;   // Dismiss Summon, or a swap
         // After After(): what to do with this summon now. Remove: the caller removes it, and must not touch it afterwards.
