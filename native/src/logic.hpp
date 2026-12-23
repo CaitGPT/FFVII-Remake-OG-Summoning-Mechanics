@@ -14,10 +14,9 @@ namespace OGSM
     {
     public:
         enum class Phase { Arrived, Ultimate, After, Leaving, Vanilla };
-        struct Record { uint64_t id = 0; Phase phase = Phase::Arrived; float time = 0, waited = 0, spent = 0, show = 0, ended = 0; bool gaveUp = false; uint8_t last = 0; };
+        struct Record { uint64_t id = 0; Phase phase = Phase::Arrived; float time = 0, spent = 0, show = 0, ended = 0; bool gaveUp = false; uint8_t last = 0; };
         explicit Director(Game& g) : game(g) {}
         bool enabled = true, stay = true;
-        float maxWait = 10;
 
         // Before the game's own Update of this summon.
         void Before(void* c, float dt)
@@ -37,13 +36,11 @@ namespace OGSM
                 if (s.state != State::Fighting) break;
                 if (!game.EnemiesLeft()) { game.SetTime(c, r.time); break; }   // at 0 with no enemy the game ends all summoning
                 r.spent += dt;
-                // The party or the summon itself is in the middle of a command (1, 9): the gap comes, sooner or later.
-                if (!game.Busy(c)) r.waited += dt;
-                if (r.waited > maxWait || r.spent > r.time - 1) {   // the game won't start it: fight first, as unmodded
+                if (r.spent > r.time - 1) {   // the game didn't let it start all this time: at the end, as unmodded
                     r.phase = Phase::Vanilla; r.gaveUp = true;
                     game.SetTime(c, r.time > r.spent ? r.time - r.spent : 0.1f);
                     game.AllowOrders();
-                    game.Log(c, "the game held the ultimate too long; it keeps it for the end", r.spent);
+                    game.Log(c, "the game held the ultimate all its stay; at the end, then", r.spent);
                 } else game.SetTime(c, 0);
                 break;
             case Phase::Ultimate:

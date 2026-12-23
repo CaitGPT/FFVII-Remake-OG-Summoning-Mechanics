@@ -18,7 +18,7 @@ namespace OGSM
         std::atomic<Gauge> gauge{Gauge::Normal};
         std::atomic<MpCost> mp{MpCost::On};
         std::atomic<Pace> pace{Pace::Normal};
-        std::atomic<float> faster{3}, maxWait{10};
+        std::atomic<float> faster{3};
         std::atomic<uint32_t> menuKey{0x300u | 'S'};   // Pack(Chord)
     };
     inline std::string Trim(std::string s)
@@ -67,7 +67,7 @@ namespace OGSM
             else if (k == "nostagger") ok = flag(s.noStagger);
             else if (k == "summongauge") { ok = true; if (v == "normal") s.gauge = Gauge::Normal; else if (v == "faster") s.gauge = Gauge::Faster; else if (v == "atonce" || v == "at once") s.gauge = Gauge::AtOnce; else ok = false; }
             else if (k == "fastermultiplier") ok = number(s.faster, 1, 100);
-            else if (k == "maxwaitseconds") ok = number(s.maxWait, 0.2f, 600);
+            else if (k == "maxwaitseconds") ok = true;   // no longer used
             else if (k == "summonsinanyslot") ok = flag(s.anySlot);
             else if (k == "dismisscommand") ok = flag(s.dismiss);
             else if (k == "breakdamagelimit") ok = flag(s.breakLimit);

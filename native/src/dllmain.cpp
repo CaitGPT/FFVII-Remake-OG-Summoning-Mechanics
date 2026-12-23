@@ -20,7 +20,7 @@
 
 namespace OGSM
 {
-    constexpr const char* Version = "0.5.7-test";
+    constexpr const char* Version = "0.5.8-test";
     std::filesystem::path dir;
     HANDLE file = INVALID_HANDLE_VALUE;
     void LogF(const char* fmt, ...)
@@ -139,7 +139,6 @@ namespace OGSM
             if (!managed) return true;
             return m && At<uint8_t>(m, ms.f.mode) && EnemyAlive() && !SummonerDown();
         }
-        bool Busy(void* c) { const uint32_t why = At<uint32_t>(c, sites.offReason) & 0x7FFFFFFF; return why == 1 || why == 9; }
         void Show(void*)
         {
             void* m = ManagerNow();
@@ -176,7 +175,7 @@ namespace OGSM
     Director<Game> director(game);
 
     void AfterUpdate(void* c);
-    void __fastcall UpdateHook(void* c, float dt) { director.enabled = settings.enabled; director.stay = settings.stay; director.maxWait = settings.maxWait; director.Before(c, dt); update(c, dt); director.After(c); AfterUpdate(c); }
+    void __fastcall UpdateHook(void* c, float dt) { director.enabled = settings.enabled; director.stay = settings.stay; director.Before(c, dt); update(c, dt); director.After(c); AfterUpdate(c); }
     void __fastcall RemoveHook(void* c)
     {
         LogF("%p RemoveNow called, state %u", c, game.Read(c).state);
@@ -574,8 +573,8 @@ namespace OGSM
         std::ifstream in(dir.parent_path() / "OGSummoningMechanics.ini");
         const std::string bad = in ? Load(in, settings) : "no OGSummoningMechanics.ini: the defaults";
         if (!bad.empty()) LogF("settings: not understood: %s", bad.c_str());
-        LogF("settings: Enabled=%d AfterUltimate=%s SummonsInAnySlot=%d SummonFreely=%d SeveralSummons=%d NoStagger=%d SummonGauge=%d FasterMultiplier=%.1f MaxWaitSeconds=%.1f RestoreBar=%d Trace=%d", settings.enabled.load(),
-            settings.stay ? "Stay" : "Leave", settings.anySlot.load(), settings.freely.load(), settings.several.load(), settings.noStagger.load(), int(settings.gauge.load()), settings.faster.load(), settings.maxWait.load(), settings.bar.load(), settings.trace.load());
+        LogF("settings: Enabled=%d AfterUltimate=%s SummonsInAnySlot=%d SummonFreely=%d SeveralSummons=%d NoStagger=%d SummonGauge=%d FasterMultiplier=%.1f RestoreBar=%d Trace=%d", settings.enabled.load(),
+            settings.stay ? "Stay" : "Leave", settings.anySlot.load(), settings.freely.load(), settings.several.load(), settings.noStagger.load(), int(settings.gauge.load()), settings.faster.load(), settings.bar.load(), settings.trace.load());
     }
     // The keys of the settings window (settings_window.lua): the one that opens it, and left and right, which the game's own
     // key state may keep to itself while a window is open. Read off the game's threads, only while the game is in front.

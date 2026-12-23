@@ -18,7 +18,7 @@ struct Fake {
     Summon s{0, 60, 1}; int orders = 0, returns = 0, ultimates = 0; uint8_t behavior = 2; bool hold = false, field = false;
     Summon Read(void*) { return s; } void SetTime(void*, float t) { s.time = t; } void SetState(void*, uint8_t v) { s.state = v; }
     void SetBehavior(void*, uint8_t b) { behavior = b; } void RequestReturn(void*) { s.state = 3; ++returns; } void AllowOrders() { orders = 1; }
-    bool enemies = true, canStay = true; int restored = 0; bool EnemiesLeft() { return enemies; } bool CanStay() { return canStay; } void Restored(void*) { ++restored; } bool Busy(void*) { return busy; } int shows = 0; void Show(void*) { ++shows; } bool Held(void*) { return hold; } bool busy = false; void Log(void*, const char*, float) {} void State(void*, uint8_t, uint8_t, float) {}
+    bool enemies = true, canStay = true; int restored = 0; bool EnemiesLeft() { return enemies; } bool CanStay() { return canStay; } void Restored(void*) { ++restored; } int shows = 0; void Show(void*) { ++shows; } bool Held(void*) { return hold; } void Log(void*, const char*, float) {} void State(void*, uint8_t, uint8_t, float) {}
     int playing = 0;
     void Update(float dt) {   // the game's Update, as read from its code
         switch (s.state) {
@@ -38,16 +38,17 @@ void Held() {
     Fake g; g.hold = true; Director<Fake> d(g); int c;
     for (int i = 0; i < 300; ++i) { d.Before(&c, 0.05f); g.Update(0.05f); d.After(&c); }   // 15 s
     CHECK(g.ultimates == 0); CHECK(g.s.time > 40 && g.s.time < 50); CHECK(g.orders == 1);
-    g.hold = false; for (int i = 0; i < 1200; ++i) { d.Before(&c, 0.05f); g.Update(0.05f); d.After(&c); }
+    for (int i = 0; i < 1000; ++i) { d.Before(&c, 0.05f); g.Update(0.05f); d.After(&c); }   // 65 s: at the end, its last one
+    g.hold = false; for (int i = 0; i < 400; ++i) { d.Before(&c, 0.05f); g.Update(0.05f); d.After(&c); }
     CHECK(g.ultimates == 1); CHECK(g.s.state == 6);
 }
 void Busy() {   // a busy party: as long as it takes
-    Fake g; g.hold = g.busy = true; Director<Fake> d(g); int c; for (int i = 0; i < 500; ++i) { d.Before(&c, 0.05f); g.Update(0.05f); d.After(&c); } CHECK(!g.ultimates);
+    Fake g; g.hold = true; Director<Fake> d(g); int c; for (int i = 0; i < 500; ++i) { d.Before(&c, 0.05f); g.Update(0.05f); d.After(&c); } CHECK(!g.ultimates);
     CHECK(std::fabs(g.s.time - 35) < 0.3f); CHECK(g.orders == 1);   // it fights meanwhile
-    g.hold = g.busy = false; for (int i = 0; i < 3; ++i) { d.Before(&c, 0.05f); g.Update(0.05f); d.After(&c); } CHECK(g.ultimates == 1);
+    g.hold = false; for (int i = 0; i < 3; ++i) { d.Before(&c, 0.05f); g.Update(0.05f); d.After(&c); } CHECK(g.ultimates == 1);
 }
 void HeldForEver() {
-    Fake g; g.hold = g.busy = true; Director<Fake> d(g); int c, i = 0; for (; i < 4000 && g.s.state == 0; ++i) { d.Before(&c, 0.05f); g.Update(0.05f); d.After(&c); }
+    Fake g; g.hold = true; Director<Fake> d(g); int c, i = 0; for (; i < 4000 && g.s.state == 0; ++i) { d.Before(&c, 0.05f); g.Update(0.05f); d.After(&c); }
     CHECK(!g.ultimates && g.returns == 1); CHECK(std::fabs(i * 0.05f - 90) < 1.5f);
 }
 void Field() {
