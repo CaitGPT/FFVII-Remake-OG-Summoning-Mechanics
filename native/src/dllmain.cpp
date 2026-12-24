@@ -20,7 +20,7 @@
 
 namespace OGSM
 {
-    constexpr const char* Version = "0.5.9-test";
+    constexpr const char* Version = "1.0.0";
     std::filesystem::path dir;
     HANDLE file = INVALID_HANDLE_VALUE;
     void LogF(const char* fmt, ...)
@@ -435,7 +435,7 @@ namespace OGSM
     {
         char* actor = static_cast<char*>(Resolve(At<int32_t>(m, ms.f.out), At<int32_t>(m, ms.f.out + 4)));
         void* c = actor ? At<void*>(actor, cs.offBattleObject - 8) : nullptr;   // its AI controller
-        if (!c) return;
+        if (!c || director.Waiting(c)) return;
         static void* paced = nullptr; static float base = 0;
         float& interval = At<float>(c, cs.offInterval);
         if (paced != c) { if (settings.pace == Pace::Normal) return; paced = c; base = interval; }

@@ -91,6 +91,8 @@ namespace OGSM
         }
         // Back from its ultimate, and fighting.
         bool IsBack(void* c) const { auto it = records.find(c); return it != records.end() && it->second.phase == Phase::After; }
+        // Its ultimate is still to come or playing (the attack pace starts after it: more attacks would hold it back).
+        bool Waiting(void* c) const { auto it = records.find(c); return it != records.end() && (it->second.phase == Phase::Arrived || it->second.phase == Phase::Ultimate); }
         enum class Go { None, Return, Remove };
         Go asked = Go::None;   // Dismiss Summon, or a swap
         // After After(): what to do with this summon now. Remove: the caller removes it, and must not touch it afterwards.

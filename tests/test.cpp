@@ -29,9 +29,9 @@ struct Fake {
         case 5: s.state = 6; return; } }
 };
 void Cutscene() {
-    Fake g; Director<Fake> d(g); float t = 0, stayed = 0; int c;
+    Fake g; Director<Fake> d(g); float t = 0, stayed = 0; int c; d.Before(&c, 0.05f); CHECK(d.Waiting(&c));
     for (; t < 200 && g.s.state != 4 && g.s.state != 6; t += 0.05f) { d.Before(&c, 0.05f); g.Update(0.05f); d.After(&c); if (g.ultimates && g.s.state == 0) stayed += 0.05f;
-        if (stayed > 1 && stayed < 50) { CHECK(g.orders == 1); CHECK(g.behavior == 2); } }
+        if (stayed > 1 && stayed < 50) { CHECK(!d.Waiting(&c)); CHECK(g.orders == 1); CHECK(g.behavior == 2); } }
     CHECK(g.ultimates == 1); CHECK(g.returns == 1); CHECK(std::fabs(stayed - 60) < 0.3f); CHECK(g.s.state == 4);
 }
 void Held() {
