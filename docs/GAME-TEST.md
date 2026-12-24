@@ -7,7 +7,7 @@ Hard, with the party's HP held up by the harness.
 | What | Result |
 | --- | --- |
 | Ultimate on arrival, then the full time in the fight, then the summon leaves with no second ultimate | Ifrit, Shiva, Bahamut, Chocobo & Moogle, Fat Chocobo (60 seconds); Carbuncle, Cactuar, Chocobo Chick (30 seconds). Leviathan passed the day before, in a test version |
-| The summon is visible, on the ground, and its gauge bar runs down | Pass. The Moogle rides the chocobo again after Stampede, its seat measured before and after |
+| The summon is visible, on the ground, and its gauge bar runs down | Pass, except Fat Chocobo: seen after its ultimate in one of two runs, to be checked again. The Moogle rides the chocobo again after Stampede, its seat measured before and after |
 | Summon materia in weapon and armor slots, from Materia & Equipment and from Set for All | Pass, eight on Cloud at once |
 | Swapping materia between weapon, armor and another party member | Pass. The game does not swap with the summon slot; choosing from the list does it |
 | A materia leaves its old slot when it goes into another | Pass, also from another party member's summon slot |
@@ -28,7 +28,7 @@ Hard, with the party's HP held up by the harness.
 
 ## Not tested
 
-- The Steam version in the game.
+- The Steam version in the game. The mod finds all of its code in the current Steam program (checked without running it).
 - Ramuh: not in the save we used.
 - INTERmission, story battles, and battles outside the Combat Simulator.
 - Orders to the other summons after their ultimate.
