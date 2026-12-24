@@ -26,6 +26,8 @@ a summon hidden or in the air. UE4SS 4.0.0 runs on the Epic build, and package.l
 - The summon's AI stops with the cut-scene; RestartLogic on its brain component starts it again.
 - The game holds the arrival ultimate for reasons 9 (something has the screen to itself, at every arrival), 1 (its own attack), 17 and 3. Holds lasted 2 to 25 seconds. While the time is at 0 the bar is empty and orders are refused, so the mod sets it to 0 only for the game's look at it.
 - A new round of a course has the gauge full again with Summon Freely.
+- Some rounds allow no summons (a mask by round, checked in the gauge's trigger): in Top Secrets' first round the gauge never starts, Summon Freely or not, and not after a stagger either.
+- Every mesh has a fade, 0 to 1 (+0x8FC, set by the virtual at +0x8A8). Fat Chocobo's ultimate leaves it at 0: the actor isn't hidden, moves and hits, but isn't drawn. The mod sets it back to 1.
 - SetHPPercent(1) does not beat Shiva: she has to get through her phases.
 
 ## Seen in the game (2026-12-24, 1.0.0)

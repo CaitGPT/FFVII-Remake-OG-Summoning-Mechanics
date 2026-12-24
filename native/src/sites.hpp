@@ -69,7 +69,19 @@ namespace OGSM::Sites
     // Attached parts: Actor.RootComponent; SceneComponent.AttachParent, its socket's name and AttachChildren; ActorComponent's owner; and
     // AttachToComponent(this, parent, &{location, rotation, scale, weld}, socket). `attach` is 0 unless all of them were found.
     struct Parts { uint32_t root = 0, parent = 0, socket = 0, children = 0, owner = 0; uintptr_t attach = 0; };
-    struct EngineSlots { uint32_t restartLogic = 0, setHidden = 0, animator = 0; uintptr_t resetHeight = 0; Parts parts; };
+    // A mesh's fade, 0 to 1: a virtual "drawn mesh.fade = this.fade = value". `set` is 0 unless its code and the call that gives its slot agree.
+    struct Fade { uintptr_t set = 0; uint32_t slot = 0, value = 0; };
+    inline Fade ResolveFade(uintptr_t base)
+    {
+        constexpr Site t[] = {
+            {"SetFade", "48 8B 81 ?? ?? 00 00 48 85 C0 74 08 F3 0F 11 88 ?? 00 00 00 F3 0F 11 89 ?? ?? 00 00 C3"},
+            {"FadeAtStart", "0F 2E 83 ?? ?? 00 00 75 1A 48 8B 03 48 8B CB F3 0F 10 8B ?? ?? 00 00 48 83 C4 20 5B 48 FF A0 ?? ?? 00 00"},
+        };
+        uintptr_t at[2]{};
+        if (!FindAll(base, t, at).empty() || U32(at[0] + 24) != U32(at[1] + 3)) return {};
+        return {at[0], U32(at[1] + 31), U32(at[1] + 3)};
+    }
+    struct EngineSlots { uint32_t restartLogic = 0, setHidden = 0, animator = 0; uintptr_t resetHeight = 0; Parts parts; Fade fade; };
     inline EngineSlots ResolveEngine(uintptr_t base)
     {
         EngineSlots e;
@@ -86,6 +98,7 @@ namespace OGSM::Sites
         const uintptr_t socket = ScriptFunction(base, "GetAttachSocketName", "48 8B 81 ?? ?? 00 00 49 89 00", 0x30);
         const uintptr_t call = ScriptFunction(base, "K2_AttachToComponent", "48 8B 55 F0 48 85 D2 74 ?? 4C 8B 4D E8 4C 8D 45 E0 E8", 0x400);
         if (up && count && socket && call) e.parts = {U32(up + 3), U32(up + 15), U32(socket + 3), U32(count + 2) - 8, U32(up + 27), Rel32(call + 17, 1, 5)};
+        e.fade = ResolveFade(base);
         return e;
     }
 

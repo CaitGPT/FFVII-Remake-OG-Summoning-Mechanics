@@ -170,6 +170,22 @@ namespace OGSM
             if (!managed) return true;
             return m && At<uint8_t>(m, ms.f.mode) && EnemyAlive() && !SummonerDown();
         }
+        // The ultimate can leave the meshes of its actor faded out: not hidden, but not drawn (Fat Chocobo).
+        static void Unfade(void* actor)
+        {
+            const Sites::Parts& p = engine.parts; const Sites::Fade& f = engine.fade;
+            void* root = p.attach && f.set ? At<void*>(actor, p.root) : nullptr;
+            if (!root) return;
+            void** list = At<void**>(root, p.children); const int32_t count = At<int32_t>(root, p.children + 8);
+            for (int32_t i = 0; list && i < count && i < 64; ++i) {
+                void* mesh = list[i];
+                if (!mesh || At<void*>(mesh, p.owner) != actor || At<uintptr_t>(*static_cast<void**>(mesh), f.slot) != f.set) continue;
+                const float v = At<float>(mesh, f.value);
+                if (!(v >= 0 && v < 1)) continue;   // -1: never faded
+                reinterpret_cast<void(__fastcall*)(void*, float)>(f.set)(mesh, 1.0f);
+                LogF("a faded mesh is shown again (%.2f)", v);
+            }
+        }
         void Show(void*)
         {
             void* m = ManagerNow();
@@ -183,7 +199,7 @@ namespace OGSM
                 LogF("hide calls: %s", why.empty() ? "watched" : why.c_str());
             }
             awake = pawn;
-            show(pawn, false);
+            show(pawn, false); Unfade(pawn);
             if (carrier == pawn && !sorted) {   // only who the ultimate took off: effects are attached too
                 sorted = true; int n = 0;
                 for (int i = 0; i < riderCount; ++i) {
@@ -201,7 +217,7 @@ namespace OGSM
                     reinterpret_cast<bool(__fastcall*)(void*, void*, const uint8_t*, uint64_t)>(engine.parts.attach)(r, riders[i].on, rules, riders[i].socket);
                     LogF("its rider is back in its place");
                 }
-                At<HideFn>(*static_cast<void**>(a), engine.setHidden)(a, false);
+                At<HideFn>(*static_cast<void**>(a), engine.setHidden)(a, false); Unfade(a);
             }
             if (engine.resetHeight) {
                 void* a = static_cast<char*>(pawn) + engine.animator; void** t = *static_cast<void***>(a);
@@ -618,7 +634,7 @@ namespace OGSM
         if (const std::string why = Detour::Install(hook_update, page, sites.update, "48 89 5C 24 18", 5, (void*)&UpdateHook, (void**)&update); !why.empty()) return "Update: " + why;
         if (const std::string why = Detour::Install(hook_remove, page, sites.removeNow, "48 89 5C 24 08", 5, (void*)&RemoveHook, (void**)&remove_now); !why.empty()) return "RemoveNow: " + why;
         engine = Sites::ResolveEngine(base);
-        LogF("engine: RestartLogic slot 0x%x, SetActorHiddenInGame slot 0x%x, height reset +0x%llx (+0x%x), riders %s", engine.restartLogic, engine.setHidden, engine.resetHeight ? (unsigned long long)(engine.resetHeight - uintptr_t(GetModuleHandleW(nullptr))) : 0ull, engine.animator, engine.parts.attach ? "found" : "not found");
+        LogF("engine: RestartLogic slot 0x%x, SetActorHiddenInGame slot 0x%x, height reset +0x%llx (+0x%x), riders %s, fade +0x%llx (slot 0x%x, +0x%x)", engine.restartLogic, engine.setHidden, engine.resetHeight ? (unsigned long long)(engine.resetHeight - uintptr_t(GetModuleHandleW(nullptr))) : 0ull, engine.animator, engine.parts.attach ? "found" : "not found", engine.fade.set ? (unsigned long long)(engine.fade.set - uintptr_t(GetModuleHandleW(nullptr))) : 0ull, engine.fade.slot, engine.fade.value);
         std::string why = Sites::ResolveManager(base, ms);
         if (why.empty()) {
             manager.f = ms.f;
