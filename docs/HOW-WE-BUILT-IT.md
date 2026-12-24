@@ -26,10 +26,17 @@ stay, the MP costs and the materia slots, and showed what reading had missed.
 - **It waited, doing nothing.** The game holds an ultimate back while something else has the screen, in our tests for up to 25 seconds. With its time at zero, the summon had an
   empty bar and refused orders. The mod now shows the game a zero only for the moment it looks.
 
+- **The Moogle was missing.** Chocobo & Moogle came back from their ultimate as a chocobo. The Moogle is a character of its own that sits on it, and the
+  cut-scene takes it off and hides it. In Rebirth, Odin and his horse had a different fault with the same cause. The mod now remembers who
+  sits where and puts them back.
+- **Small summons lost their gauge bar.** Carbuncle, Cactuar and Chocobo Chick perform their ultimate on the field, not in a cut-scene, and the game goes
+  on hiding the bar afterwards.
+
 ## Materia
 
 Remake lets any materia go into any slot; only its menus don't offer it. So the mod adds the summon materia to the list for weapon and armor slots, and takes care that
 one materia is never in two places. Each fight allows some summons and not others, so the Summon list shows those that fit.
+The game also put the new summons among a character's Abilities, where they don't belong; the mod takes them out.
 
 ## The settings window
 

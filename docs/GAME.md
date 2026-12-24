@@ -28,7 +28,11 @@ a summon hidden or in the air. UE4SS 4.0.0 runs on the Epic build, and package.l
 - A new round of a course has the gauge full again with Summon Freely.
 - SetHPPercent(1) does not beat Shiva: she has to get through her phases.
 
-Tried: Ifrit, Bahamut, and Leviathan called by Aerith. Not tried: Shiva, Ramuh, the chocobos and the DLC summons, armour slots, the quick materia menu, damage past 9,999, the Steam build.
+## Seen in the game (2026-12-24, 1.0.0)
+- Carbuncle, Cactuar and Chocobo Chick do their ultimate on the field. The manager then stays in mode 6, and its bar machine in state 4, which hides the summon bar every frame. State 3 is "shown"; the game leaves it by itself when the summon goes. Those summons end the ultimate with RemoveNow.
+- The Moogle is an actor of its own (SU0006), attached to the chocobo's mesh at the socket `Attach_Chara02`, with no AI of its own. The ultimate detaches and hides it. The mod attaches it again at the same place, and leaves out the calls that hide it. The attach function and the fields for it are read from the script functions K2_AttachToComponent, GetAttachParentActor, GetNumChildrenComponents and GetAttachSocketName. Other things are attached to a summon too, such as effects; only a character has a capsule for a body.
+- The game lists what a materia in a weapon or armor slot gives under Abilities, summons included. The mod takes them out there; they are in the Summon list.
+- The game does not swap a materia with the summon slot, in either direction.
 
 ## UE4SS
 The co-op mod selfAndrewKB/FF7RemakeLocalCo-op (AGPL: facts only, no code taken) runs on UE4SS 4.0.0 with `HookLoadMap = 0`; with it on, every exit crashes. Our DLL is loaded from Lua, so it does not depend on UE4SS's C++ interface.

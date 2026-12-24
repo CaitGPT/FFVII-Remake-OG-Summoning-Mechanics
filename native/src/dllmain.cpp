@@ -89,7 +89,7 @@ namespace OGSM
         return At<void*>(item, 0) == r.actor && !(At<uint32_t>(item, 8) & 0x30000000) && At<uint64_t>(r.actor, 0x18) == r.name ? r.actor : nullptr;
     }
     bool Rides(void* actor) { for (int i = 0; i < riderCount; ++i) if (riders[i].actor == actor) return true; return false; }
-    void NoteRiders(void* pawn)   // while the summon waits for its ultimate
+    void NoteRiders(void* pawn)   // while the summon waits for its ultimate; a character's body is a capsule, an effect's or a weapon's is not
     {
         const Sites::Parts& p = engine.parts;
         if (carrier != pawn) { carrier = pawn; riderCount = 0; }
@@ -100,14 +100,14 @@ namespace OGSM
             void** list = At<void**>(on, p.children); const int32_t count = At<int32_t>(on, p.children + 8);
             for (int32_t i = 0; list && i < count && i < 64 && n < 8; ++i) {
                 void* a = list[i] ? At<void*>(list[i], p.owner) : nullptr;
-                if (a && a != pawn && At<void*>(a, p.root) == list[i]) found[n++] = {a, At<int32_t>(a, 0xC), At<uint64_t>(a, 0x18), on, At<uint64_t>(list[i], p.socket)};
+                if (a && a != pawn && At<void*>(a, p.root) == list[i] && At<void*>(list[i], 0) == At<void*>(root, 0)) found[n++] = {a, At<int32_t>(a, 0xC), At<uint64_t>(a, 0x18), on, At<uint64_t>(list[i], p.socket)};
             }
         };
         look(root);
         void** list = At<void**>(root, p.children); const int32_t count = At<int32_t>(root, p.children + 8);
         for (int32_t i = 0; list && i < count && i < 64; ++i) if (list[i] && At<void*>(list[i], p.owner) == pawn) look(list[i]);
         if (!n) return;
-        if (!riderCount && settings.trace) LogF("%d attached to the summon", n);
+        if (!riderCount && settings.trace) LogF("%d on the summon's back", n);
         sorted = false; riderCount = n; for (int i = 0; i < n; ++i) riders[i] = found[i];
     }
     using HideFn = void(__fastcall*)(void*, bool);
@@ -300,12 +300,20 @@ namespace OGSM
         }
         return n;
     }
+    bool SummonCall(uint64_t name);
     using CommandsFn = void(__fastcall*)(GameList<Command>*, uint8_t, uint8_t, uint8_t);
     CommandsFn get_commands = nullptr;
     void __fastcall CommandsHook(GameList<Command>* out, uint8_t member, uint8_t kind, uint8_t flag)
     {
         get_commands(out, member, kind, flag);
-        if (kind != 3 || !settings.anySlot || !out || !Sane(*out)) return;
+        if (!out || !Sane(*out)) return;
+        if (kind != 3) {   // the game lists what a materia in a normal slot gives under Abilities too: a summon belongs under Summon only
+            int32_t kept = 0;
+            for (int32_t i = 0; i < out->count; ++i) if (!SummonCall(out->items[i].names[0])) { if (kept != i) out->items[kept] = out->items[i]; ++kept; }
+            out->count = kept;
+            return;
+        }
+        if (!settings.anySlot) return;
         Carried c[CarriedMax]; uint64_t names[CarriedMax];
         const int n = Listed(c, CarriedBy(member, c), names);
         if (!n || (n == 1 && out->count == 1 && out->items[0].names[0] == names[0])) return;
@@ -378,6 +386,7 @@ namespace OGSM
     }
     namespace AbilityRow { constexpr uint32_t Name = 0x10, Help = 0x20, Type = 0x50, Target = 0x51, Atb = 0x54, Mp = 0x58, Select = 0x81; }
     bool IsSummonCall(const char* row) { return row && static_cast<uint8_t>(row[AbilityRow::Select]) == 0x17; }
+    bool SummonCall(uint64_t name) { return commanded && IsSummonCall(Row(cs.abilities, name)); }
     void MakeNames()
     {
         const auto make = [](const char* s) { uint64_t n = 0; reinterpret_cast<void*(__fastcall*)(uint64_t*, const char*, int)>(cs.at[Sites::CMakeName])(&n, s, 1); return n; };

@@ -71,7 +71,7 @@ namespace OGSM
             else if (k == "summonsinanyslot") ok = flag(s.anySlot);
             else if (k == "dismisscommand") ok = flag(s.dismiss);
             else if (k == "breakdamagelimit") ok = flag(s.breakLimit);
-            else if (k == "mpcost") { ok = true; if (v == "on" || v == "1") s.mp = MpCost::On; else if (v == "off" || v == "0") s.mp = MpCost::Off; else if (v == "1997 costs") s.mp = MpCost::Original; else ok = false; }
+            else if (k == "mpcost") { ok = true; if (v == "on" || v == "1") s.mp = MpCost::On; else if (v == "off" || v == "0") s.mp = MpCost::Off; else if (v == "1997 costs" || v == "1997") s.mp = MpCost::Original; else ok = false; }
             else if (k == "attackpace") { ok = true; if (v == "normal") s.pace = Pace::Normal; else if (v == "fast") s.pace = Pace::Fast; else if (v == "fastest") s.pace = Pace::Fastest; else ok = false; }
             else if (k == "menukey") { const uint32_t p = Pack(ParseChord(v)); ok = (p & 0xFF) != 0; if (ok) s.menuKey = p; }
             else if (k == "restorebar") ok = flag(s.bar);

@@ -43,7 +43,7 @@ If it doesn't, look for the last line of `ue4ss\Mods\OGSummoningMechanics\Script
 ## Summon materia in any slot
 
 In Materia & Equipment, summon materia are listed for weapon and armor slots too. The summon slot takes one more. A materia is in one place at a time: putting
-it in another slot takes it out of the first. Every summon a party member carries is in their Summon list, if it fits the place of the fight.
+it in another slot takes it out of the first. The game's Swap Materia works between weapon and armor slots, not with the summon slot. Every summon a party member carries is in their Summon list, if it fits the place of the fight.
 
 ## Settings
 
