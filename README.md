@@ -1,7 +1,26 @@
 # OG Summoning Mechanics for FINAL FANTASY VII REMAKE INTERGRADE
 
-A port of [OG Summoning Mechanics](https://github.com/CaitGPT/FFVII-Rebirth-OG-Summoning-Mechanics) from Rebirth. In development: nothing has run in the game yet.
+Summons work more as they did in the 1997 game. A summon performs its ultimate attack as it arrives, stays to fight beside the party until its time
+runs out, then leaves without a second ultimate.
 
-First test build (0.1.0-test): a summon performs its ultimate as it arrives, stays to fight for its full time, then leaves with no second ultimate.
+- **Summon materia in any slot:** weapon and armor slots as well as the summon slot. A party member can call any summon they carry.
+- **Summons cost MP**, 10 to 29, shown in the Summon list. Or the 1997 game's own costs, 14 to 100.
+- **Dismiss Summon**, a new command among the Summon Abilities.
+- **Optional, off by default:** summon at any time and swap the summon that is out, several summons in a battle, a gauge that starts by itself or fills
+  faster, more frequent attacks, damage past 9,999.
+- **Settings in the game:** Ctrl+Shift+S opens them, in the field or in a fight.
 
-`tools/Build.ps1` builds the DLL and runs the offline tests. See [docs/FINDINGS.md](docs/FINDINGS.md).
+We built this mod with Claude (an AI, in Claude Code), which also tested it in the running game. The channel owner set the design and the scope.
+
+- Install and use: [docs/GUIDE.md](docs/GUIDE.md)
+- How we built it, dead ends included: [docs/HOW-WE-BUILT-IT.md](docs/HOW-WE-BUILT-IT.md)
+- What was tested and what was not: [docs/GAME-TEST.md](docs/GAME-TEST.md)
+- What the mod uses in the game: [docs/GAME.md](docs/GAME.md)
+- The Rebirth version: [Nexus Mods](https://www.nexusmods.com/finalfantasy7rebirth/mods/2646), [GitHub](https://github.com/CaitGPT/FFVII-Rebirth-OG-Summoning-Mechanics)
+
+## Build
+
+`tools/Build.ps1` builds the helper and runs its tests with Visual Studio 2022's C++ tools; `tools/build-config.local.json` names cmake and the game's
+executables (see `build-config.example.json`). `python tools/make_release.py <version>` makes the zip.
+
+This repository contains no game files. MIT license. Not affiliated with Square Enix.
