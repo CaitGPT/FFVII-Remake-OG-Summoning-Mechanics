@@ -28,7 +28,7 @@ Hard, with the party's HP held up by the harness.
 
 ## Not tested
 
-- The Steam version in the game. The mod finds all of its code in the current Steam program (checked without running it).
+- The Steam version in the game. The mod finds all of its code in all seven Steam versions, 1.001 to 1.007 (checked without running them).
 - Ramuh: not in the save we used.
 - INTERmission, story battles, and battles outside the Combat Simulator.
 - Orders to the other summons after their ultimate.

@@ -69,7 +69,7 @@ For the 1997 game's way of summoning, turn on Summon Freely and set After the Ul
 
 ## Known limits
 
-- Tested in the Epic Games version. The mod also finds all of its code in the current Steam version, but hasn't been run there. What it can't find in another version, it turns off.
+- Tested in the Epic Games version. The mod also finds all of its code in every Steam version, 1.001 to 1.007, but hasn't been run there. What it can't find in another version, it turns off.
 - In a fight, a controller's or keyboard's menu button closes the settings and opens the game's own pause menu.
 - Dismiss Summon and the settings are in English and Japanese; other languages show English.
 

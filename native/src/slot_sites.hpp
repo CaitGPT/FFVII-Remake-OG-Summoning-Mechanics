@@ -4,8 +4,10 @@
 
 namespace OGSM::Sites
 {
+    // The start of the menu's setup: another function starts with the same bytes, and the next ones differ between versions of the game.
+    constexpr const char* MainStart = "48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 55 41 54 41 55 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? 48 81 EC C0 01 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 85 ?? ?? ?? ??";
     constexpr Site SlotPatterns[] = {
-        {"MainBuild", "48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 55 41 54 41 55 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? 48 81 EC C0 01 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 85 ?? ?? ?? ?? 4C 8B E9"},
+        {"MainBuild", "49 8D 8D ?? ?? ?? ?? 49 C7 85 ?? ?? ?? ?? FF FF FF FF 66 41 C7 85 ?? ?? ?? ?? 00 01 8B 41 0C 48 89 4C 24 50"},   // found by its lists; ResolveSlots goes back to its start
         {"MainLists", "49 8D 8D ?? ?? ?? ?? 49 C7 85 ?? ?? ?? ?? FF FF FF FF 66 41 C7 85 ?? ?? ?? ?? 00 01 8B 41 0C 48 89 4C 24 50"},
         {"MainSplit", "80 78 11 04 48 8B 7D 00 74 05 48 8B 7C 24 50 48 63 5F 08 8D 43 01 3B 47 0C 89 47 08 7E 08 48 8B CF E8 ?? ?? ?? ??"},
         {"QuickBuild", "48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 55 41 54 41 55 41 56 41 57 48 8D 6C 24 B0 48 81 EC 50 01 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 45 40 33 F6"},
@@ -52,6 +54,8 @@ namespace OGSM::Sites
     inline std::string ResolveSlots(uintptr_t base, SlotFound& s)
     {
         if (std::string why = FindAll(base, SlotPatterns, s.at); !why.empty()) return why;
+        s.at[SMain] = Scan::FirstIn(s.at[SMainLists] - 0x400, 0x400, MainStart);
+        if (!s.at[SMain]) return "the materia menu's setup does not start as expected";
         const uintptr_t* a = s.at;
         s.mainAll = U32(a[SMainLists] + 3); s.mainSummons = U32(a[SMainLists] + 0x38);
         s.quickSummons = U32(a[SQuickLists] + 3); s.quickAll = U32(a[SQuickLists] + 0x22);
