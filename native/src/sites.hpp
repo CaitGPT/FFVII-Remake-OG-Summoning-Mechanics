@@ -66,7 +66,10 @@ namespace OGSM::Sites
     }
     // Where two virtual functions of the engine are in their objects' tables, read from the script versions of them.
     inline uintptr_t Rel32(uintptr_t insn, size_t disp_at, size_t len) { return insn + len + uintptr_t(intptr_t(int32_t(U32(insn + disp_at)))); }
-    struct EngineSlots { uint32_t restartLogic = 0, setHidden = 0, animator = 0; uintptr_t resetHeight = 0; };
+    // Attached parts: Actor.RootComponent; SceneComponent.AttachParent, its socket's name and AttachChildren; ActorComponent's owner; and
+    // AttachToComponent(this, parent, &{location, rotation, scale, weld}, socket). `attach` is 0 unless all of them were found.
+    struct Parts { uint32_t root = 0, parent = 0, socket = 0, children = 0, owner = 0; uintptr_t attach = 0; };
+    struct EngineSlots { uint32_t restartLogic = 0, setHidden = 0, animator = 0; uintptr_t resetHeight = 0; Parts parts; };
     inline EngineSlots ResolveEngine(uintptr_t base)
     {
         EngineSlots e;
@@ -78,6 +81,11 @@ namespace OGSM::Sites
             const uintptr_t j = Scan::FirstIn(c, 0x40, "FF 50 38 84 C0 74 ?? 48 8B 03 48 8B CB FF 50 48 48 8B C8 48 83 C4 20 5B E9");
             if (j) { e.animator = U32(c + 3); e.resetHeight = Rel32(j + 24, 1, 5); }
         }
+        const uintptr_t up = ScriptFunction(base, "GetAttachParentActor", "48 8B 81 ?? ?? 00 00 48 85 C0 74 ?? 48 8B 80 ?? ?? 00 00 48 85 C0 74 ?? 48 8B 80 ?? ?? 00 00 49 89 00", 0x40);
+        const uintptr_t count = ScriptFunction(base, "GetNumChildrenComponents", "8B 81 ?? ?? 00 00 41 89 00", 0x30);
+        const uintptr_t socket = ScriptFunction(base, "GetAttachSocketName", "48 8B 81 ?? ?? 00 00 49 89 00", 0x30);
+        const uintptr_t call = ScriptFunction(base, "K2_AttachToComponent", "48 8B 55 F0 48 85 D2 74 ?? 4C 8B 4D E8 4C 8D 45 E0 E8", 0x400);
+        if (up && count && socket && call) e.parts = {U32(up + 3), U32(up + 15), U32(socket + 3), U32(count + 2) - 8, U32(up + 27), Rel32(call + 17, 1, 5)};
         return e;
     }
 

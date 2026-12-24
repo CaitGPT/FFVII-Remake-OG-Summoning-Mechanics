@@ -79,13 +79,44 @@ namespace OGSM
     uint32_t brain_at = 0;   // the controller's BrainComponent
     // The cut-scene system goes on hiding the summon after its ultimate; for one that fights on, those calls are left out.
     void* awake = nullptr;
+    // Who rides on the summon (the Moogle, an actor of its own on the chocobo's back): the ultimate takes it off and hides it.
+    struct Rider { void* actor = nullptr; int32_t index = 0; uint64_t name = 0; void* on = nullptr; uint64_t socket = 0; };
+    Rider riders[8]; int riderCount = 0; void* carrier = nullptr; bool sorted = false;
+    void* Live(const Rider& r)
+    {
+        if (!r.actor || r.index < 0 || r.index >= *reinterpret_cast<int32_t*>(ms.objectCount)) return nullptr;
+        char* item = *reinterpret_cast<char**>(ms.objects) + size_t(r.index) * 0x18;
+        return At<void*>(item, 0) == r.actor && !(At<uint32_t>(item, 8) & 0x30000000) && At<uint64_t>(r.actor, 0x18) == r.name ? r.actor : nullptr;
+    }
+    bool Rides(void* actor) { for (int i = 0; i < riderCount; ++i) if (riders[i].actor == actor) return true; return false; }
+    void NoteRiders(void* pawn)   // while the summon waits for its ultimate
+    {
+        const Sites::Parts& p = engine.parts;
+        if (carrier != pawn) { carrier = pawn; riderCount = 0; }
+        void* root = p.attach && pawn ? At<void*>(pawn, p.root) : nullptr;
+        if (!root) return;
+        Rider found[8]; int n = 0;
+        const auto look = [&](void* on) {
+            void** list = At<void**>(on, p.children); const int32_t count = At<int32_t>(on, p.children + 8);
+            for (int32_t i = 0; list && i < count && i < 64 && n < 8; ++i) {
+                void* a = list[i] ? At<void*>(list[i], p.owner) : nullptr;
+                if (a && a != pawn && At<void*>(a, p.root) == list[i]) found[n++] = {a, At<int32_t>(a, 0xC), At<uint64_t>(a, 0x18), on, At<uint64_t>(list[i], p.socket)};
+            }
+        };
+        look(root);
+        void** list = At<void**>(root, p.children); const int32_t count = At<int32_t>(root, p.children + 8);
+        for (int32_t i = 0; list && i < count && i < 64; ++i) if (list[i] && At<void*>(list[i], p.owner) == pawn) look(list[i]);
+        if (!n) return;
+        if (!riderCount && settings.trace) LogF("%d attached to the summon", n);
+        sorted = false; riderCount = n; for (int i = 0; i < n; ++i) riders[i] = found[i];
+    }
     using HideFn = void(__fastcall*)(void*, bool);
     HideFn set_hidden = nullptr;
     Detour::Hook hook_hide;
     Detour::Page hide_page;
     void __fastcall HideHook(void* actor, bool hide)
     {
-        if (hide && actor && actor == awake) {
+        if (hide && actor && awake && (actor == awake || Rides(actor))) {
             static uintptr_t told[8]{}; const uintptr_t from = uintptr_t(_ReturnAddress()) - uintptr_t(GetModuleHandleW(nullptr));
             for (uintptr_t& t : told) { if (t == from) break; if (!t) { t = from; LogF("a call to hide the summon is left out (from +0x%llx)", (unsigned long long)from); break; } }
             return;
@@ -153,6 +184,25 @@ namespace OGSM
             }
             awake = pawn;
             show(pawn, false);
+            if (carrier == pawn && !sorted) {   // only who the ultimate took off: effects are attached too
+                sorted = true; int n = 0;
+                for (int i = 0; i < riderCount; ++i) {
+                    void* a = Live(riders[i]); void* r = a ? At<void*>(a, engine.parts.root) : nullptr;
+                    if (r && !At<void*>(r, engine.parts.parent)) riders[n++] = riders[i];
+                }
+                riderCount = n;
+            }
+            for (int i = 0; carrier == pawn && i < riderCount; ++i) {
+                void* a = Live(riders[i]);
+                if (!a) { riders[i].actor = nullptr; continue; }
+                void* r = At<void*>(a, engine.parts.root);
+                if (r && !At<void*>(r, engine.parts.parent)) {
+                    const uint8_t rules[4] = {2, 2, 2, 0};   // on the socket, as before
+                    reinterpret_cast<bool(__fastcall*)(void*, void*, const uint8_t*, uint64_t)>(engine.parts.attach)(r, riders[i].on, rules, riders[i].socket);
+                    LogF("its rider is back in its place");
+                }
+                At<HideFn>(*static_cast<void**>(a), engine.setHidden)(a, false);
+            }
             if (engine.resetHeight) {
                 void* a = static_cast<char*>(pawn) + engine.animator; void** t = *static_cast<void***>(a);
                 if (reinterpret_cast<bool(__fastcall*)(void*)>(t[7])(a)) reinterpret_cast<void(__fastcall*)(void*)>(engine.resetHeight)(reinterpret_cast<void*(__fastcall*)(void*)>(t[9])(a));
@@ -430,7 +480,12 @@ namespace OGSM
         }
         return issue(menu, entry);
     }
-    void AfterUpdate(void* c) { if (awake && !director.IsBack(c)) awake = nullptr; if (director.Going(c) == Director<Game>::Go::Remove) remove_now(c); }
+    void AfterUpdate(void* c)
+    {
+        if (managed && director.Waiting(c) && game.Read(c).state == State::Fighting)
+            if (void* m = ManagerNow()) NoteRiders(Resolve(At<int32_t>(m, ms.f.out), At<int32_t>(m, ms.f.out + 4)));
+        if (awake && !director.IsBack(c)) awake = nullptr; if (director.Going(c) == Director<Game>::Go::Remove) remove_now(c);
+    }
     void SetPace(void* m)
     {
         char* actor = static_cast<char*>(Resolve(At<int32_t>(m, ms.f.out), At<int32_t>(m, ms.f.out + 4)));
@@ -554,7 +609,7 @@ namespace OGSM
         if (const std::string why = Detour::Install(hook_update, page, sites.update, "48 89 5C 24 18", 5, (void*)&UpdateHook, (void**)&update); !why.empty()) return "Update: " + why;
         if (const std::string why = Detour::Install(hook_remove, page, sites.removeNow, "48 89 5C 24 08", 5, (void*)&RemoveHook, (void**)&remove_now); !why.empty()) return "RemoveNow: " + why;
         engine = Sites::ResolveEngine(base);
-        LogF("engine: RestartLogic slot 0x%x, SetActorHiddenInGame slot 0x%x, height reset +0x%llx (+0x%x)", engine.restartLogic, engine.setHidden, engine.resetHeight ? (unsigned long long)(engine.resetHeight - uintptr_t(GetModuleHandleW(nullptr))) : 0ull, engine.animator);
+        LogF("engine: RestartLogic slot 0x%x, SetActorHiddenInGame slot 0x%x, height reset +0x%llx (+0x%x), riders %s", engine.restartLogic, engine.setHidden, engine.resetHeight ? (unsigned long long)(engine.resetHeight - uintptr_t(GetModuleHandleW(nullptr))) : 0ull, engine.animator, engine.parts.attach ? "found" : "not found");
         std::string why = Sites::ResolveManager(base, ms);
         if (why.empty()) {
             manager.f = ms.f;

@@ -44,7 +44,7 @@ namespace OGSM
             }
             if (mode == 10 && Several() && At<int32_t>(m, f.max) > 0) { At<uint8_t>(m, f.ultimate) = 0; Switch(m, 1); game.Log("another summon: the gauge starts again"); }
             // Sent away before any ultimate: the game would wait for that ultimate for ever.
-            if (mode == 6 && Several() && At<uint8_t>(m, f.leave) == 3 && !game.Alive(m, f.out)) {
+            if (mode == 6 && At<uint8_t>(m, f.leave) == 3 && !game.Alive(m, f.out)) {
                 game.HideBar(m); Switch(m, 7); game.Log("the summon left without an ultimate: the manager moves on");
             }
         }
@@ -77,9 +77,13 @@ namespace OGSM
         void Switch(void* m, uint8_t to) { At<uint8_t>(m, f.mode + 1) = At<uint8_t>(m, f.mode); At<uint8_t>(m, f.mode) = to; }
         void Bar(void* m, uint8_t mode)
         {
-            const bool out = mode == 7 && At<uint8_t>(m, f.leave) == 2 && game.Alive(m, f.out);
+            // 7: back from an ultimate with a cut-scene. 6: from one on the field; there bar state 4 hides the bar every frame,
+            // and 3 is "shown", which the game leaves by itself when the summon goes.
+            uint8_t& bar = At<uint8_t>(m, f.bar);
+            const bool field = mode == 6 && (shown || bar == 4);
+            const bool out = (field || (mode == 7 && At<uint8_t>(m, f.leave) == 2)) && game.Alive(m, f.out);
             if (wantBar && (!set.bar || !mode || mode > 7)) wantBar = false;
-            if (wantBar && out && game.ShowBar(m)) { wantBar = false; shown = true; game.Log("the summon bar is shown again"); }
+            if (wantBar && out && game.ShowBar(m)) { if (field) bar = 3; wantBar = false; shown = true; game.Log("the summon bar is shown again"); }
             if (shown && !out) { shown = false; game.HideBar(m); game.Log("the summon bar is hidden"); }
         }
         void Report(void* m, uint8_t mode, uint8_t state)

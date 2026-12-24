@@ -109,6 +109,8 @@ void ManagerTests() {
     { World w; w.Call(); w.Run(1); w.U(0x310) = 8; w.Run(1); w.Gone(); CHECK(w.Until(10, 60) < 3.5f); w.Run(60); CHECK(w.U(0x2B0) == 10); }                       // one summon a fight
     { World w; w.s.several = true; w.U(0x2B0) = 4; w.R(0x328) = 1; w.Run(2); CHECK(!w.ended && w.U(0x2B0) == 3); }                                              // not called in time
     { World w; w.s.several = true; w.Call(); w.Run(1); w.Gone(); w.U(0x300) = 3; CHECK(w.Until(3, 60) < 4); }                                                   // left with no ultimate
+    { World w; w.Call(); w.U(0x2F0) = 3; w.mgr.wantBar = true; w.Run(1); CHECK(!w.c.shows); w.U(0x2F0) = 4; w.Run(1); CHECK(w.c.shows == 1 && !w.c.hides && w.U(0x2F0) == 3);   // an ultimate on the field, one summon a fight
+      w.Gone(); CHECK(w.Until(10, 60) < 3.5f); CHECK(w.c.hides); w.Run(60); CHECK(w.U(0x2B0) == 10); }
     { World w; w.s.freely = true; w.I(0x320) = 0; w.U(0x2B0) = 0; w.Run(60); CHECK(w.U(0x2B0) == 0); }                                                           // a fight without summons
     { World w; w.c.widget = false; w.Call(); w.U(0x310) = 8; w.Run(1); w.mgr.wantBar = true; w.Run(1); CHECK(!w.c.shows); w.c.widget = true; w.Run(1); CHECK(w.c.shows == 1); w.U(0x2B0) = 0; w.Run(1); CHECK(w.c.hides == 1); }
 }
@@ -143,7 +145,7 @@ void Exe(const char* path) {
     auto* s = IMAGE_FIRST_SECTION(nt); for (int i = 0; i < nt->FileHeader.NumberOfSections; ++i) std::memcpy(img.data() + s[i].VirtualAddress, raw.data() + s[i].PointerToRawData, s[i].SizeOfRawData);
     Sites::Found r; const auto base = uintptr_t(img.data()); const std::string why = Sites::Resolve(base, r); CHECK(why.empty());
     std::printf("%s\n  %s\n", path, why.empty() ? Sites::Describe(base, r).c_str() : why.c_str());
-    const Sites::EngineSlots e = Sites::ResolveEngine(base); CHECK(e.restartLogic == 0x3f0 && e.setHidden == 0x2c0); CHECK(e.animator == 0x810 && e.resetHeight - base == 0x7978f0); std::printf("  engine 0x%x 0x%x\n", e.restartLogic, e.setHidden);
+    const Sites::EngineSlots e = Sites::ResolveEngine(base); CHECK(e.restartLogic == 0x3f0 && e.setHidden == 0x2c0); CHECK(e.animator == 0x810 && e.resetHeight - base == 0x7978f0); CHECK(e.parts.root == 0x160 && e.parts.parent == 0x108 && e.parts.socket == 0x110 && e.parts.children == 0x118 && e.parts.owner == 0xE0 && e.parts.attach - base == 0x2e77e70); std::printf("  engine 0x%x 0x%x\n", e.restartLogic, e.setHidden);
     Sites::ManagerFound m; const std::string w2 = Sites::ResolveManager(base, m); CHECK(w2.empty()); std::printf("  %s\n", w2.empty() ? Sites::DescribeManager(base, m).c_str() : w2.c_str());
     Sites::SlotFound k; const std::string w3 = Sites::ResolveSlots(base, k); CHECK(w3.empty()); std::printf("  %s\n", w3.empty() ? Sites::DescribeSlots(base, k).c_str() : w3.c_str());
     Sites::CommandFound q; const std::string w4 = Sites::ResolveCommands(base, k.at[Sites::SOwn], q); CHECK(w4.empty()); std::printf("  %s\n", w4.empty() ? Sites::DescribeCommands(base, q).c_str() : w4.c_str());
