@@ -7,7 +7,7 @@ Hard, with the party's HP held up by the harness.
 | What | Result |
 | --- | --- |
 | Ultimate on arrival, then the full time in the fight, then the summon leaves with no second ultimate | Ifrit, Shiva, Bahamut, Chocobo & Moogle, Fat Chocobo (60 seconds); Carbuncle, Cactuar, Chocobo Chick (30 seconds). Leviathan passed the day before, in a test version |
-| The summon is visible, on the ground, and its gauge bar runs down | Pass. Fat Chocobo was not drawn after its ultimate until the last fix, in five of six runs; with the fix it is, in the one run made with it. The Moogle rides the chocobo again after Stampede, its seat measured before and after |
+| The summon is visible, on the ground, and its gauge bar runs down | Pass. Fat Chocobo was not drawn after its ultimate in most runs of the build before; with the fix it is, in the one run made with it. The Moogle rides the chocobo again after Stampede, its seat measured before and after |
 | Summon materia in weapon and armor slots, from Materia & Equipment and from Set for All | Pass, eight on Cloud at once |
 | Swapping materia between weapon, armor and another party member | Pass. The game does not swap with the summon slot; choosing from the list does it |
 | A materia leaves its old slot when it goes into another | Pass, also from another party member's summon slot |
