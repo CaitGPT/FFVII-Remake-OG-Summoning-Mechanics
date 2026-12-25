@@ -10,17 +10,20 @@ Close the game first. The game folder is the one that contains `End` (Epic: `FFV
    replace the file it asks about.
 3. In `ue4ss\UE4SS-settings.ini`, change `HookLoadMap = 1` to `HookLoadMap = 0`. Other Remake mods report a crash on leaving the game without it.
    To start without the black console window, set `ConsoleEnabled = 0` too.
-4. **The mod.** Unzip `OGSummoningMechanicsRemake-v1.0.0.zip` into the game folder. You should now have
+4. **The mod.** Unzip `OGSummoningMechanicsRemake-v1.0.1.zip` into the game folder. You should now have
    `End\Binaries\Win64\ue4ss\Mods\OGSummoningMechanics\enabled.txt`. `mods.txt` needs no change.
 
 If you already use UE4SS 4.0.0 with its Remake settings, only step 4 is new.
+
+**With Vortex** (1.14 or later): do steps 1 to 3 by hand, then install the mod's zip in Vortex instead of step 4. If you change a setting in the
+game, Vortex can report that `OGSummoningMechanics.ini` was changed outside Vortex: keep the changed file.
 
 **It works when** Ctrl+Shift+S opens the mod's settings in the field.
 If it doesn't, look for the last line of `ue4ss\Mods\OGSummoningMechanics\Scripts\OGSummoningMechanics.log`: `ready` or the reason it is off.
 
 **Update:** unzip the new version over the old one. This puts the default settings back, so note yours first.
 
-**Uninstall:** delete `ue4ss\Mods\OGSummoningMechanics`. Summon materia in weapon and armor slots stay there until you take them out.
+**Uninstall:** delete `ue4ss\Mods\OGSummoningMechanics`, or remove the mod in Vortex. Summon materia in weapon and armor slots stay there until you take them out.
 
 ## In battle
 
