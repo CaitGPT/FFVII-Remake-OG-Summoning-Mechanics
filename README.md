@@ -12,6 +12,7 @@ runs out, then leaves without a second ultimate.
 
 We built this mod with Claude (an AI, in Claude Code), which also tested it in the running game. The channel owner set the design and the scope.
 
+- Video, with the installation at the end: https://www.youtube.com/watch?v=SpBkRU3u6zQ
 - Install and use: [docs/GUIDE.md](docs/GUIDE.md)
 - How we built it, dead ends included: [docs/HOW-WE-BUILT-IT.md](docs/HOW-WE-BUILT-IT.md)
 - What was tested and what was not: [docs/GAME-TEST.md](docs/GAME-TEST.md)
