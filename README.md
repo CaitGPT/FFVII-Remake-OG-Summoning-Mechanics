@@ -17,6 +17,7 @@ We built this mod with Claude (an AI, in Claude Code), which also tested it in t
 - How we built it, dead ends included: [docs/HOW-WE-BUILT-IT.md](docs/HOW-WE-BUILT-IT.md)
 - What was tested and what was not: [docs/GAME-TEST.md](docs/GAME-TEST.md)
 - What the mod uses in the game: [docs/GAME.md](docs/GAME.md)
+- Download: [Nexus Mods](https://www.nexusmods.com/finalfantasy7remake/mods/2330) or the [releases](https://github.com/CaitGPT/FFVII-Remake-OG-Summoning-Mechanics/releases)
 - The Rebirth version: [Nexus Mods](https://www.nexusmods.com/finalfantasy7rebirth/mods/2646), [GitHub](https://github.com/CaitGPT/FFVII-Rebirth-OG-Summoning-Mechanics)
 
 ## Build
