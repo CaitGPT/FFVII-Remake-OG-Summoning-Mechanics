@@ -26,9 +26,20 @@ Hard, with the party's HP held up by the harness.
 | Beside our Combat Shortcuts 1.0.0 and Materia Loadouts 1.0.0 | All three start; a summon works |
 | Without our harness | The mod starts and its settings open |
 
+## 1.1.0, the settings page (2026-12-26, not released)
+
+Beside reLink for Remake and five of our other Remake mods:
+
+| What | Result |
+| --- | --- |
+| Each of the 12 settings changed on the page | Written to the settings file |
+| The mod takes the change while the game runs | Pass, in about 0.4 seconds, for the values its log lists |
+| The page and the mod's own window show the same values, changed in either one | Pass |
+| The mod's own window without reLink | Pass. Its key or the menu button closes it; Esc does not |
+
 ## Not tested
 
-- 1.1.0 in the game: its page in reLink for Remake, and a 1.0 settings file kept through the update. Tested without the game, with reLink's own code.
+- 1.1.0: a fight with settings changed in reLink, and a 1.0 settings file kept through the update (the second was tested without the game).
 
 - The Steam version in the game. The mod finds all of its code in all seven Steam versions, 1.001 to 1.007 (checked without running them).
 - Ramuh: not in the save we used.
