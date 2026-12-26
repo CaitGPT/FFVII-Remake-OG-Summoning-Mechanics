@@ -29,7 +29,7 @@ def main(version, helper=None):
     if (helper or version).encode() + b"\0" not in dll:
         sys.exit("the helper says another version: build it again")
     files = {MOD + "enabled.txt": b"", MOD + "Scripts/OGSummoningMechanics.dll": dll}
-    for name in ("OGSummoningMechanics.ini", "Scripts/main.lua", "Scripts/settings_window.lua", "Scripts/game_lang.lua"):
+    for name in ("OGSummoningMechanics.ini", "reFramework.json", "Scripts/main.lua", "Scripts/settings_window.lua", "Scripts/game_lang.lua"):
         files[MOD + name] = crlf(read("package/" + MOD + name))
     for source, name in (("docs/GUIDE.md", "README.txt"), ("LICENSE", "LICENSE.txt"), ("CHANGELOG.md", "CHANGELOG.txt")):
         files[MOD + name] = b"\xef\xbb\xbf" + crlf(read(source))

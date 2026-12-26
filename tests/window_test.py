@@ -65,7 +65,7 @@ g.tap("Gamepad_DPad_Right"); check(g.row(4) == "Summons Cost MP: Off", "and wrap
 check("MPCost=1997 costs" in text(), "saved once the keys rest"); check(text().replace("MPCost=1997 costs", "MPCost=On") == before, "only that line changed")
 g.bits = 2; g.run(0.05); check(g.row(4).endswith("Off"), "keyboard arrow"); g.run(1); check(g.row(4) != "", "held repeats"); g.bits = 0; g.run(0.7)
 g.choose(9); check(g.opens == 2 and g.count() == 3 and "Summon Gauge. Now: Normal" in g.window.text, "a row opens its values"); g.run(0.3)
-g.choose(3); check(g.opens == 3 and g.row(9) == "Summon Gauge: At once" and "SummonGauge=AtOnce" in text(), "a value is set and the settings come back")
+g.choose(3); check(g.opens == 3 and g.row(9) == "Summon Gauge: At once" and "SummonGauge=At once" in text(), "a value is set and the settings come back")
 g.run(0.4); check(g.window.at == 9, "on the same row"); check(g.paused, "still paused")
 g.choose(13); check(not g.paused and g.opens == 3, "Close closes"); g.run(1); check(g.opens == 3, "and stays closed")
 g.key(); g.key(); check(g.hides == 1 and not g.paused, "the key closes it too")
@@ -74,4 +74,16 @@ g.paused = True; g.key(); g.choose(0); check(g.paused, "another pause stays"); g
 open(ini, "ab").write(b"; end"); s = text(); s = s.replace("SummonFreely=0", "summonfreely = on").replace("FasterMultiplier=3", "FasterMultiplier=7"); open(ini, "w", encoding="utf-8", newline="").write(s)
 g.key(); check(g.row(6) == "Summon Freely: On" and g.row(10) == "Summon Gauge Speed: 7", "reads what a player typed")
 g.run(1.2); g.window.at = 6; g.tap("Gamepad_LeftStick_Right"); g.key(); check("summonfreely = 0" in text() and text().endswith("; end"), "closing saves at once")
+# reLink changes the same file: neither may undo the other's change
+g.run(1); g.key(); g.run(1.2); g.window.at = 1; g.tap("Gamepad_DPad_Right")
+s = text().replace("AttackPace=Normal", "AttackPace=Fast"); open(ini, "w", encoding="utf-8", newline="").write(s); g.run(1)
+check("AttackPace=Fast" in text() and "Enabled=0" in text(), "a change made elsewhere meanwhile stays"); check(g.row(11).endswith(": Fast"), "and is shown")
+g.window.at = 2; g.run(0.1); g.key(); at = os.path.getmtime(ini); g.key(); g.key(); check(os.path.getmtime(ini) == at, "nothing changed, nothing written")
+M = lua.eval('(require("settings_window"))'); shipped = open(os.path.join(S, "OGSummoningMechanics.ini"), "rb").read().decode()
+check(M.tidy(shipped) == shipped, "the shipped file stays as it is"); check(M.write(shipped, M.read(shipped)) == shipped, "and holds the defaults as they are written")
+old = "; note\r\nEnabled=0 ; mine\r\nSummonGauge=AtOnce\r\nMPCost=1997\r\nTrace=1"
+new = "[Summons]\r\n; note\r\nEnabled=0 ; mine\r\nSummonGauge=At once\r\nMPCost=1997 costs\r\nTrace=1"
+check(M.tidy(old) == new and M.tidy(new) == new, "a 1.0 file gets its section, once"); check(M.tidy("\ufeff" + old) == "\ufeff" + new, "after a byte order mark")
+check(M.tidy("Enabled=1\nMPCost=On\n[Summons]\nEnabled=false\n") == "[Summons]\nEnabled=0\nMPCost=On\n", "settings above the section and in it: the last one counts")
+check(M.tidy("[broken\nEnabled=1\n") == "[Summons]\nEnabled=1\n", "a broken section line"); check(M.tidy("") == "[Summons]\r\n", "an empty file")
 print(n, "window checks,", bad, "failed"); sys.exit(bad != 0)

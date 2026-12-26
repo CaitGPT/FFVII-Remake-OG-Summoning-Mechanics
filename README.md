@@ -8,7 +8,7 @@ runs out, then leaves without a second ultimate.
 - **Dismiss Summon**, a new command among the Summon Abilities.
 - **Optional, off by default:** summon at any time and swap the summon that is out, several summons in a battle, a gauge that starts by itself or fills
   faster, more frequent attacks, damage past 9,999.
-- **Settings in the game:** Ctrl+Shift+S opens them, in the field or in a fight.
+- **Settings in the game:** Ctrl+Shift+S opens them, in the field or in a fight. With reLink for Remake they are also in the game's Options, under Mods.
 
 We built this mod with Claude (an AI, in Claude Code), which also tested it in the running game. The channel owner set the design and the scope.
 

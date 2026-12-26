@@ -10,7 +10,7 @@ Close the game first. The game folder is the one that contains `End` (Epic: `FFV
    replace the file it asks about.
 3. In `ue4ss\UE4SS-settings.ini`, change `HookLoadMap = 1` to `HookLoadMap = 0`. Other Remake mods report a crash on leaving the game without it.
    To start without the black console window, set `ConsoleEnabled = 0` too.
-4. **The mod.** Unzip `OGSummoningMechanicsRemake-v1.0.1.zip` into the game folder. You should now have
+4. **The mod.** Unzip `OGSummoningMechanicsRemake-v1.1.0.zip` into the game folder. You should now have
    `End\Binaries\Win64\ue4ss\Mods\OGSummoningMechanics\enabled.txt`. `mods.txt` needs no change.
 
 If you already use UE4SS 4.0.0 with its Remake settings, only step 4 is new.
@@ -53,6 +53,8 @@ it in another slot takes it out of the first. The game's Swap Materia works betw
 **Ctrl+Shift+S** opens and closes them. Left and right change a setting; choose one for a list of its values. Or edit `OGSummoningMechanics.ini` in the mod's
 folder: changes take effect within two seconds. `MenuKey` there sets another key.
 
+With reLink for Remake installed (optional), the same settings are also in the game's Options, under Mods. Both change the same file.
+
 | In the game | In the file | Default | |
 | --- | --- | --- | --- |
 | Ultimate on Arrival | `Enabled` | `1` | `0`: the ultimate comes at the end, as in the unmodded game |
@@ -63,7 +65,7 @@ folder: changes take effect within two seconds. `MenuKey` there sets another key
 | Summon Freely | `SummonFreely` | `0` | `1`: summon at any time in a battle, again and again. While a summon is out, the Summon Abilities also list the party member's own summons: choose one to swap. The next four settings then have no effect |
 | Several Summons per Battle | `SeveralSummons` | `0` | `1`: the summon gauge starts again when a summon is gone |
 | Gauge Starts by Itself | `NoStagger` | `0` | `1`: the gauge starts with the battle, not at a stagger or heavy damage |
-| Summon Gauge | `SummonGauge` | `Normal` | `Faster` or `AtOnce` |
+| Summon Gauge | `SummonGauge` | `Normal` | `Faster` or `At once` |
 | Summon Gauge Speed | `FasterMultiplier` | `3` | for `Faster`: 1 to 100 |
 | Summon Attack Pace | `AttackPace` | `Normal` | how long a summon waits between its own attacks: `Fast` half, `Fastest` a tenth |
 | Damage Past 9,999 | `BreakDamageLimit` | `0` | `1`: a summon's hits can do up to 99,999 |

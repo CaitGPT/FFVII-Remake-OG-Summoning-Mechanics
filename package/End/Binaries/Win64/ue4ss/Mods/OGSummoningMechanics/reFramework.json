@@ -1,0 +1,131 @@
+{
+  "schemaVersion": 2,
+  "id": "caitgpt.og-summoning-mechanics-remake",
+  "name": "OG Summoning Mechanics",
+  "description": "Summons work more as they did in the 1997 game.",
+  "version": "1.1.0",
+  "author": "CaitGPT",
+  "config": {
+    "file": "OGSummoningMechanics.ini",
+    "section": "Summons"
+  },
+  "settings": [
+    {
+      "id": "Enabled",
+      "label": "Ultimate on Arrival",
+      "help": "A summon does its ultimate as it arrives, not at the end of its time.",
+      "default": true,
+      "apply": "live"
+    },
+    {
+      "id": "AfterUltimate",
+      "label": "After the Ultimate",
+      "help": "Stay: the summon fights for its full time, then leaves. Leave: it leaves after its ultimate.",
+      "default": "Stay",
+      "choices": [
+        "Stay",
+        "Leave"
+      ],
+      "apply": "live"
+    },
+    {
+      "id": "SummonsInAnySlot",
+      "label": "Summon Materia in Any Slot",
+      "help": "The materia menus offer summon materia for weapon and armour slots too.",
+      "default": true,
+      "apply": "live"
+    },
+    {
+      "id": "MPCost",
+      "label": "Summons Cost MP",
+      "help": "On: 10 to 29 MP a call. 1997 costs: 14 to 100.",
+      "default": "On",
+      "choices": [
+        "Off",
+        "On",
+        "1997 costs"
+      ],
+      "apply": "live"
+    },
+    {
+      "id": "DismissCommand",
+      "label": "Dismiss Summon Command",
+      "help": "Adds Dismiss Summon to the Summon Abilities.",
+      "default": true,
+      "apply": "live"
+    },
+    {
+      "id": "SummonFreely",
+      "label": "Summon Freely",
+      "help": "Summon at any time in a battle, and swap the summon that is out. The next four settings then have no effect.",
+      "default": false,
+      "apply": "live"
+    },
+    {
+      "id": "SeveralSummons",
+      "label": "Several Summons per Battle",
+      "help": "When a summon is gone, the summon gauge starts again.",
+      "default": false,
+      "apply": "live"
+    },
+    {
+      "id": "NoStagger",
+      "label": "Gauge Starts by Itself",
+      "help": "The summon gauge starts with the battle, not at a stagger or heavy damage.",
+      "default": false,
+      "apply": "live"
+    },
+    {
+      "id": "SummonGauge",
+      "label": "Summon Gauge",
+      "help": "How fast the summon gauge fills. At once: it is full as soon as it starts.",
+      "default": "Normal",
+      "choices": [
+        "Normal",
+        "Faster",
+        "At once"
+      ],
+      "apply": "live"
+    },
+    {
+      "id": "FasterMultiplier",
+      "label": "Summon Gauge Speed",
+      "help": "With Summon Gauge on Faster: how many times the game's own pace.",
+      "default": "3",
+      "choices": [
+        "2",
+        "3",
+        "5",
+        "10"
+      ],
+      "apply": "live"
+    },
+    {
+      "id": "AttackPace",
+      "label": "Summon Attack Pace",
+      "help": "How long a summon waits between its own attacks. Fast: half as long. Fastest: a tenth.",
+      "default": "Normal",
+      "choices": [
+        "Normal",
+        "Fast",
+        "Fastest"
+      ],
+      "apply": "live"
+    },
+    {
+      "id": "BreakDamageLimit",
+      "label": "Damage Past 9,999",
+      "help": "A summon's hits can do up to 99,999.",
+      "default": false,
+      "apply": "live"
+    },
+    {
+      "id": "MenuKey",
+      "label": "Key for the Mod's Own Window",
+      "help": "Opens these settings in the field or in a fight. Change it in OGSummoningMechanics.ini.",
+      "default": "Ctrl+Shift+S",
+      "control": "text",
+      "apply": "live"
+    }
+  ]
+}

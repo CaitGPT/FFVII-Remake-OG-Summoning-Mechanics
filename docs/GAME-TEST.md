@@ -28,6 +28,8 @@ Hard, with the party's HP held up by the harness.
 
 ## Not tested
 
+- 1.1.0 in the game: its page in reLink for Remake, and a 1.0 settings file kept through the update. Tested without the game, with reLink's own code.
+
 - The Steam version in the game. The mod finds all of its code in all seven Steam versions, 1.001 to 1.007 (checked without running them).
 - Ramuh: not in the save we used.
 - INTERmission, story battles, and battles outside the Combat Simulator.

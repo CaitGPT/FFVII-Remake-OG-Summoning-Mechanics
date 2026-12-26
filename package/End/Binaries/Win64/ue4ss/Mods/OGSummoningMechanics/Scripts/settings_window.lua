@@ -2,6 +2,7 @@
 -- Rebirth. One row per setting with its value. Left and right change the highlighted row; choosing a row opens a list of
 -- its values, and choosing one of those comes back to the settings. The key that opens it closes it too (MenuKey).
 -- The settings are the lines of OGSummoningMechanics.ini, which the native part reads again when the file changes.
+-- reLink for Remake's Mods page (reFramework.json) changes the same lines, so only what was changed here is written.
 local game_lang = require("game_lang")
 local M = {}
 
@@ -15,7 +16,7 @@ local ROWS = {
     { key = "SummonFreely", of = ONOFF, default = "0" },
     { key = "SeveralSummons", of = ONOFF, default = "0" },
     { key = "NoStagger", of = ONOFF, default = "0" },
-    { key = "SummonGauge", values = { "Normal", "Faster", "AtOnce" }, words = { "normal", "faster", "atonce" }, default = "Normal" },
+    { key = "SummonGauge", values = { "Normal", "Faster", "At once" }, words = { "normal", "faster", "atonce" }, default = "Normal" },
     { key = "FasterMultiplier", values = { "2", "3", "5", "10" }, words = { "x2", "x3", "x5", "x10" }, default = "3" },
     { key = "AttackPace", values = { "Normal", "Fast", "Fastest" }, words = { "normal", "fast", "fastest" }, default = "Normal" },
     { key = "BreakDamageLimit", of = ONOFF, default = "0" },
@@ -49,18 +50,26 @@ M.words = {
 }
 
 -- ---- the file: only the values of its own lines change; the notes in it stay ----
+local SECTION, BOM = "[Summons]", "\239\187\191"
+local YES, NO = { ["1"] = true, on = true, ["true"] = true, yes = true }, { ["0"] = true, off = true, ["false"] = true, no = true }
+local function parse(line)      -- key, value, without the note after it
+    local k, v = line:match("^%s*([%w_]+)%s*=%s*([^;#]-)%s*$")
+    if not k then k, v = line:match("^%s*([%w_]+)%s*=%s*([^;#]-)%s*[;#]") end
+    return k, v
+end
 function M.read(text)
     local got = {}
     for _, r in ipairs(ROWS) do got[r.key] = r.default end
-    for line in (text .. "\n"):gmatch("(.-)\r?\n") do
-        local k, v = line:match("^%s*([%w_]+)%s*=%s*(.-)%s*$")
+    for line in (text:gsub("^" .. BOM, "") .. "\n"):gmatch("(.-)\r?\n") do
+        local k, v = parse(line)
         for _, r in ipairs(ROWS) do
             if k and r.key:lower() == k:lower() then
                 got[r.key] = v
                 for _, x in ipairs(r.values) do if x:lower() == v:lower() then got[r.key] = x end end
                 if r.of == ONOFF or r.key == "MPCost" then
-                    local on, l = r.key == "MPCost" and "On" or "1", v:lower()
-                    if l == "on" or l == "1" then got[r.key] = on elseif l == "off" or l == "0" then got[r.key] = r.key == "MPCost" and "Off" or "0" end
+                    local mp, l = r.key == "MPCost", v:lower()
+                    if YES[l] then got[r.key] = mp and "On" or "1" elseif NO[l] then got[r.key] = mp and "Off" or "0" elseif mp and l == "1997" then got[r.key] = "1997 costs" end
+                elseif r.key == "SummonGauge" and v:lower() == "atonce" then got[r.key] = "At once"     -- as 1.0 wrote it
                 end
             end
         end
@@ -72,12 +81,61 @@ function M.write(text, values)
     local out = text:gsub("([^\r\n]+)", function(line)
         local head, k, gap = line:match("^(%s*([%w_]+)%s*=)(%s*)")
         for _, r in ipairs(ROWS) do
-            if k and r.key:lower() == k:lower() and values[r.key] then done[r.key] = true return head .. gap .. values[r.key] end
+            if k and r.key:lower() == k:lower() and values[r.key] then
+                done[r.key] = true
+                return head .. gap .. values[r.key] .. (line:sub(#head + #gap + 1):match("^[^;#]-(%s*[;#].*)$") or "")
+            end
         end
         return line
     end)
     for _, r in ipairs(ROWS) do if values[r.key] and not done[r.key] then out = out .. (out:match("\n$") and "" or "\r\n") .. r.key .. "=" .. values[r.key] .. "\r\n" end end
     return out
+end
+
+-- reLink finds a setting by its section, and 1.0's file had none. Brings a file into that form: the section line above all
+-- settings, each setting once (the last one counts, as for the native part), values as they are written here.
+function M.tidy(text)
+    local bom = text:sub(1, 3) == BOM and BOM or ""
+    local lines, seen, headers, ok = {}, {}, 0, true
+    for line, nl in text:sub(#bom + 1):gmatch("([^\r\n]*)(\r?\n?)") do
+        if line == "" and nl == "" then break end
+        local k = parse(line)
+        if line:match("^%s*%[") then
+            headers = headers + 1
+            if headers > 1 or next(seen) or (line:match("^%s*(%[.-%])") or ""):lower() ~= SECTION:lower() then ok = false end
+            lines[#lines + 1] = { line = line, nl = nl, header = true }
+        elseif k and seen[k:lower()] then
+            seen[k:lower()].line, ok = line, false
+        else
+            lines[#lines + 1] = { line = line, nl = nl }
+            if k then seen[k:lower()] = lines[#lines] end
+        end
+    end
+    if ok and headers == 1 then return text end
+    local out = { bom, SECTION, text:find("\n") and not text:find("\r\n") and "\n" or "\r\n" }
+    for _, l in ipairs(lines) do if not l.header then out[#out + 1] = l.line .. l.nl end end
+    out = table.concat(out)
+    local got, there = M.read(out), {}
+    for _, r in ipairs(ROWS) do if seen[r.key:lower()] then there[r.key] = got[r.key] end end
+    return M.write(out, there)
+end
+local function read_file(file)
+    local f = io.open(file, "rb")
+    local text = f and f:read("a")
+    if f then f:close() end
+    return text
+end
+local function write_file(file, text)
+    local f = io.open(file, "wb")
+    if not f then return false end
+    f:write(text)
+    f:close()
+    return true
+end
+function M.prepare(log, file)      -- at the start, before anything else reads the file
+    local text = read_file(file)
+    local new = text and M.tidy(text)
+    if new and new ~= text then log(write_file(file, new) and "settings file: put into the form reLink reads" or "could not write " .. file) end
 end
 
 local function valid(o) return o ~= nil and o:IsValid() end
@@ -86,31 +144,22 @@ function M.start(log, file, native)
     local L = game_lang.new({ log = log, words = M.words })
     local menu, party, statics, system
     local function default(path) local o = StaticFindObject(path) return valid(o) and o or nil end
-    local current, dirty, dirty_at = {}, false, 0
+    local current, changed, dirty_at = {}, {}, 0    -- changed: the keys set here and not saved yet
     local window, kind, picked            -- the open window; "main" or "values"; the row whose values show
     local buttons, focus, looked, opened, focus_at = nil, nil, 0, 0, 0
     local held, repeat_at, paused, menu_was_closed = 0, 0, false, false
     local clock = os.clock
 
-    local function load()
-        local f = io.open(file, "rb")
-        local text = f and f:read("a") or ""
-        if f then f:close() end
-        current = M.read(text)
-        return text
-    end
+    local function load() current = M.read(read_file(file) or "") end
     local function save()
-        if not dirty then return end
-        dirty = false
-        local f = io.open(file, "rb")
-        local text = f and f:read("a") or ""
-        if f then f:close() end
-        f = io.open(file, "wb")
-        if not f then log("could not write " .. file) return end
-        f:write(M.write(text, current))
-        f:close()
+        if not next(changed) then return end
+        local text = M.write(M.tidy(read_file(file) or ""), changed)
+        changed = {}
+        if not write_file(file, text) then log("could not write " .. file) return end
+        current = M.read(text)                      -- what was changed elsewhere meanwhile
         log("settings saved")
     end
+    local function set(r, value, now) current[r.key], changed[r.key], dirty_at = value, value, now or 0 end
     local function index_of(r)
         for i, v in ipairs(r.values) do if v == current[r.key] then return i end end
         return nil
@@ -206,8 +255,7 @@ function M.start(log, file, native)
         local r = at and ROWS[at]
         if not r then return end
         local i = index_of(r) or (step > 0 and 0 or 1)
-        current[r.key] = r.values[(i - 1 + step) % #r.values + 1]
-        dirty, dirty_at = true, now
+        set(r, r.values[(i - 1 + step) % #r.values + 1], now)
         buttons[at].Txt:SetText(row_text(r))
     end
     local function watch(bits, now)
@@ -221,7 +269,8 @@ function M.start(log, file, native)
                 if ROWS[chosen] then open_values(chosen) else close(false) end
             else
                 local r = ROWS[picked]
-                if r.values[chosen] and r.values[chosen] ~= current[r.key] then current[r.key] = r.values[chosen] dirty = true save() end
+                if r.values[chosen] and r.values[chosen] ~= current[r.key] then set(r, r.values[chosen]) save() end
+                load()
                 open_main(picked)
             end
             return
@@ -237,7 +286,10 @@ function M.start(log, file, native)
             elseif valid(buttons[focus]) then window:SetFocusToChild(buttons[focus], 2) end
         end
         sideways(bits, now)
-        if dirty and now - dirty_at >= 0.6 then save() end
+        if next(changed) and now - dirty_at >= 0.6 then
+            save()
+            if buttons and kind == "main" then for i, r in ipairs(ROWS) do if valid(buttons[i]) then buttons[i].Txt:SetText(row_text(r)) end end end
+        end
     end
 
     LoopInGameThreadWithDelay(50, function()

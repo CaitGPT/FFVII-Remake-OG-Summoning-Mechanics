@@ -40,8 +40,12 @@ The game also put the new summons among a character's Abilities, where they don'
 
 ## The settings window
 
-Rebirth has a mod that gives other mods a page in the options menu. Remake has none, so the settings use the game's own message window, with a row
+Rebirth has a mod that gives other mods a page in the options menu. Remake had none, so the settings use the game's own message window, with a row
 for each setting.
+
+Our reLink for Remake now adds such pages, and 1.1.0 has one (`reFramework.json`). Both change `OGSummoningMechanics.ini`. reLink finds a setting by its
+`[section]`, which our file didn't have: the mod adds the line to an older file at the start. The mod's own window used to write back every setting it had
+read. It now writes only what was changed in it, so it can't undo a change made elsewhere.
 
 ## Finding the code
 

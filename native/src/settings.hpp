@@ -56,8 +56,8 @@ namespace OGSM
             line = Trim(line);
             if (line.empty() || line[0] == ';' || line[0] == '#' || line[0] == '[') continue;
             const size_t eq = line.find('=');
-            const std::string k = Lower(Trim(line.substr(0, eq))), v = eq == std::string::npos ? "" : Lower(Trim(line.substr(eq + 1)));
-            const auto flag = [&](std::atomic<bool>& to) { if (v == "1" || v == "on") to = true; else if (v == "0" || v == "off") to = false; else return false; return true; };
+            const std::string k = Lower(Trim(line.substr(0, eq))), v = eq == std::string::npos ? "" : Lower(Trim(line.substr(eq + 1, line.find_first_of(";#", eq + 1) - eq - 1)));   // a note may follow
+            const auto flag = [&](std::atomic<bool>& to) { if (v == "1" || v == "on" || v == "true" || v == "yes") to = true; else if (v == "0" || v == "off" || v == "false" || v == "no") to = false; else return false; return true; };
             const auto number = [&](std::atomic<float>& to, float lo, float hi) { char* e; const float f = std::strtof(v.c_str(), &e); if (v.empty() || *e || !(f >= lo && f <= hi)) return false; to = f; return true; };
             bool ok = false;
             if (k == "enabled") ok = flag(s.enabled);

@@ -20,7 +20,7 @@
 
 namespace OGSM
 {
-    constexpr const char* Version = "1.0.0";
+    constexpr const char* Version = "1.1.0";
     std::filesystem::path dir;
     HANDLE file = INVALID_HANDLE_VALUE;
     void LogF(const char* fmt, ...)
@@ -648,13 +648,14 @@ namespace OGSM
         LogF("%s", why.empty() ? Sites::DescribeCommands(base, cs).c_str() : ("MP costs, Dismiss Summon, swaps, damage and pace are off: " + why).c_str());
         return "";
     }
-    void LoadSettings()
+    bool LoadSettings()   // false: the file could not be read
     {
         std::ifstream in(dir.parent_path() / "OGSummoningMechanics.ini");
         const std::string bad = in ? Load(in, settings) : "no OGSummoningMechanics.ini: the defaults";
         if (!bad.empty()) LogF("settings: not understood: %s", bad.c_str());
         LogF("settings: Enabled=%d AfterUltimate=%s SummonsInAnySlot=%d SummonFreely=%d SeveralSummons=%d NoStagger=%d SummonGauge=%d FasterMultiplier=%.1f RestoreBar=%d Trace=%d", settings.enabled.load(),
             settings.stay ? "Stay" : "Leave", settings.anySlot.load(), settings.freely.load(), settings.several.load(), settings.noStagger.load(), int(settings.gauge.load()), settings.faster.load(), settings.bar.load(), settings.trace.load());
+        return bool(in) || in.eof();
     }
     // The keys of the settings window (settings_window.lua): the one that opens it, and left and right, which the game's own
     // key state may keep to itself while a window is open. Read off the game's threads, only while the game is in front.
@@ -679,7 +680,7 @@ namespace OGSM
         for (;;) {
             for (int i = 0; i < 25; ++i) { Sleep(20); WatchKeys(); }
             const auto now = std::filesystem::last_write_time(p, e);
-            if (!e && now != was) { was = now; LoadSettings(); }
+            if (!e && now != was && LoadSettings()) was = now;   // someone may still be writing it: again in half a second
         }
     }
     bool started = false;
