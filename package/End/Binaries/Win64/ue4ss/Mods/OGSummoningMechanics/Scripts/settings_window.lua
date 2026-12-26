@@ -50,7 +50,7 @@ M.words = {
 }
 
 -- ---- the file: only the values of its own lines change; the notes in it stay ----
-local SECTION, BOM = "[Summons]", "\239\187\191"
+local SECTION, BOM = "[OGSummoningMechanics]", "\239\187\191"
 local YES, NO = { ["1"] = true, on = true, ["true"] = true, yes = true }, { ["0"] = true, off = true, ["false"] = true, no = true }
 local function parse(line)      -- key, value, without the note after it
     local k, v = line:match("^%s*([%w_]+)%s*=%s*([^;#]-)%s*$")

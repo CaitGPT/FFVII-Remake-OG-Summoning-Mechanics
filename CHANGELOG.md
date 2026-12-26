@@ -4,7 +4,7 @@
 
 - A settings page for reLink for Remake (optional): the same settings, in the game's Options under Mods. The mod's own window stays.
 - The mod's own window writes only the settings changed in it.
-- `true`, `false`, `yes` and `no` work in the settings file too, and a note may follow a value. An older settings file gets a `[Summons]` line at the first start.
+- `true`, `false`, `yes` and `no` work in the settings file too, and a note may follow a value. An older settings file gets a `[OGSummoningMechanics]` line at the first start.
 
 ## 1.0.1
 

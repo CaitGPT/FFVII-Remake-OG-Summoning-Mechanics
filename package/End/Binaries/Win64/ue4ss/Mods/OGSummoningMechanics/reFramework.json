@@ -7,7 +7,7 @@
   "author": "CaitGPT",
   "config": {
     "file": "OGSummoningMechanics.ini",
-    "section": "Summons"
+    "section": "OGSummoningMechanics"
   },
   "settings": [
     {
@@ -57,28 +57,28 @@
     {
       "id": "SummonFreely",
       "label": "Summon Freely",
-      "help": "Summon at any time in a battle, and swap the summon that is out. The next four settings then have no effect.",
+      "help": "Summon at any time in a battle, again and again, and swap the summon that is out from the Summon Abilities.",
       "default": false,
       "apply": "live"
     },
     {
       "id": "SeveralSummons",
       "label": "Several Summons per Battle",
-      "help": "When a summon is gone, the summon gauge starts again.",
+      "help": "When a summon is gone, the summon gauge starts again. No effect with Summon Freely on.",
       "default": false,
       "apply": "live"
     },
     {
       "id": "NoStagger",
       "label": "Gauge Starts by Itself",
-      "help": "The summon gauge starts with the battle, not at a stagger or heavy damage.",
+      "help": "The summon gauge starts with the battle, not at a stagger or heavy damage. No effect with Summon Freely on.",
       "default": false,
       "apply": "live"
     },
     {
       "id": "SummonGauge",
       "label": "Summon Gauge",
-      "help": "How fast the summon gauge fills. At once: it is full as soon as it starts.",
+      "help": "How fast the summon gauge fills. At once: it is full as soon as it starts. No effect with Summon Freely on.",
       "default": "Normal",
       "choices": [
         "Normal",
@@ -90,7 +90,7 @@
     {
       "id": "FasterMultiplier",
       "label": "Summon Gauge Speed",
-      "help": "With Summon Gauge on Faster: how many times the game's own pace.",
+      "help": "With Summon Gauge on Faster: how many times the game's own pace. No effect with Summon Freely on.",
       "default": "3",
       "choices": [
         "2",

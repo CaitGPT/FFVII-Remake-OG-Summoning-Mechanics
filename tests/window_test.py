@@ -82,8 +82,8 @@ g.window.at = 2; g.run(0.1); g.key(); at = os.path.getmtime(ini); g.key(); g.key
 M = lua.eval('(require("settings_window"))'); shipped = open(os.path.join(S, "OGSummoningMechanics.ini"), "rb").read().decode()
 check(M.tidy(shipped) == shipped, "the shipped file stays as it is"); check(M.write(shipped, M.read(shipped)) == shipped, "and holds the defaults as they are written")
 old = "; note\r\nEnabled=0 ; mine\r\nSummonGauge=AtOnce\r\nMPCost=1997\r\nTrace=1"
-new = "[Summons]\r\n; note\r\nEnabled=0 ; mine\r\nSummonGauge=At once\r\nMPCost=1997 costs\r\nTrace=1"
+new = "[OGSummoningMechanics]\r\n; note\r\nEnabled=0 ; mine\r\nSummonGauge=At once\r\nMPCost=1997 costs\r\nTrace=1"
 check(M.tidy(old) == new and M.tidy(new) == new, "a 1.0 file gets its section, once"); check(M.tidy("\ufeff" + old) == "\ufeff" + new, "after a byte order mark")
-check(M.tidy("Enabled=1\nMPCost=On\n[Summons]\nEnabled=false\n") == "[Summons]\nEnabled=0\nMPCost=On\n", "settings above the section and in it: the last one counts")
-check(M.tidy("[broken\nEnabled=1\n") == "[Summons]\nEnabled=1\n", "a broken section line"); check(M.tidy("") == "[Summons]\r\n", "an empty file")
+check(M.tidy("Enabled=1\nMPCost=On\n[OGSummoningMechanics]\nEnabled=false\n") == "[OGSummoningMechanics]\nEnabled=0\nMPCost=On\n", "settings above the section and in it: the last one counts")
+check(M.tidy("[broken\nEnabled=1\n") == "[OGSummoningMechanics]\nEnabled=1\n", "a broken section line"); check(M.tidy("") == "[OGSummoningMechanics]\r\n", "an empty file")
 print(n, "window checks,", bad, "failed"); sys.exit(bad != 0)

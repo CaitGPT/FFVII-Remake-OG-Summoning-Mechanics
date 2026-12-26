@@ -33,13 +33,13 @@ for s in page[:-1]:
     check(s["label"] == words[s["id"]][0], "label of " + s["id"]); check(s.get("choices", ["1", "0"]) == rows[s["id"]], "choices of " + s["id"])
 check(all(s["apply"] == "live" for s in page) and "Trace" not in str(page), "live, no Trace")
 shipped = open(os.path.join(S, "OGSummoningMechanics.ini"), encoding="utf-8", newline="").read()
-old = shipped.replace("[Summons]", "").replace("At once", "AtOnce").replace("AttackPace=Normal", "AttackPace=Fastest").replace("SummonGauge=Normal", "SummonGauge=AtOnce").replace("MPCost=On", "MPCost=1997").replace("Enabled=1", "Enabled=0 ; mine")
+old = shipped.replace("[OGSummoningMechanics]", "").replace("At once", "AtOnce").replace("AttackPace=Normal", "AttackPace=Fastest").replace("SummonGauge=Normal", "SummonGauge=AtOnce").replace("MPCost=On", "MPCost=1997").replace("Enabled=1", "Enabled=0 ; mine")
 for name, start in (("shipped", shipped), ("1.0 file with its player's settings", old), ("short", "Enabled=0\n"), ("empty", "")):
     put(M.tidy(start)); agree(name)
     for s in page[:-1]:                                             # every value, set by each side
         for v in rows[s["id"]]:
             relink("set", s["id"], flag[v] if isinstance(s["default"], bool) else v); check(dict(M.read(text()))[s["id"]] == v, "%s: reLink sets %s to %s" % (name, s["id"], v))
             before = text(); put(M.write(M.tidy(before), lua.table_from({s["id"]: v}))); agree("%s: our window sets %s to %s" % (name, s["id"], v)) if v == rows[s["id"]][-1] else None
-    check(text().count("[Summons]") == 1, name + ": one section"); check(M.tidy(text()) == text(), name + ": in order")
+    check(text().count("[OGSummoningMechanics]") == 1, name + ": one section"); check(M.tidy(text()) == text(), name + ": in order")
     if name.startswith("1.0"): check("; mine" in text() and "MenuKey=Ctrl+Shift+S" in text() and "; For testing." in text(), "notes and other lines stay")
 print(n, "reLink checks,", bad, "failed"); shutil.rmtree(d); sys.exit(bad != 0)
