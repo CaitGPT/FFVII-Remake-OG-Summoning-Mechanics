@@ -26,7 +26,7 @@ Hard, with the party's HP held up by the harness.
 | Beside our Combat Shortcuts 1.0.0 and Materia Loadouts 1.0.0 | All three start; a summon works |
 | Without our harness | The mod starts and its settings open |
 
-## 1.1.0, the settings page (2026-12-26, not released)
+## 1.1.0, the settings page (2026-12-26)
 
 Beside reLink for Remake and five of our other Remake mods:
 

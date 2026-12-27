@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.0 (not released)
+## 1.1.0
 
 - A settings page for reLink for Remake (optional): the same settings, in the game's Options under Mods. The mod's own window stays.
 - The mod's own window writes only the settings changed in it.
