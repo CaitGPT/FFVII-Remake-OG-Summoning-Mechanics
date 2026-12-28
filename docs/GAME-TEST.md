@@ -37,10 +37,29 @@ Beside reLink for Remake and five of our other Remake mods:
 | The page and the mod's own window show the same values, changed in either one | Pass |
 | The mod's own window without reLink | Pass. Its key or the menu button closes it; Esc does not |
 
+## 1.1.0, fights with settings changed on the page (2026-12-28)
+
+The released files of 1.1.0 and of reLink for Remake 1.2.0, on the Epic Games version. Settings were changed in Options > Mods between fights in the
+Shinra Combat Simulator; the page can't be opened during a fight there. The party's HP and ATB were held up by the harness.
+
+| What | Result |
+| --- | --- |
+| A 1.0.0 settings file with four values changed, kept when 1.1.0 is installed | The page shows the four values, and the fight uses them |
+| Summons Cost MP: 1997 costs | Ifrit: 34 MP in the list, 122 to 88 MP |
+| Summons Cost MP: Off | No cost in the list; Shiva takes no MP |
+| Summons Cost MP: On | Shiva: 16 MP in the list, 122 to 106 MP |
+| After the Ultimate: Leave | Ifrit and Shiva leave right after their ultimates |
+| After the Ultimate: Stay | Shiva fights on after Diamond Dust |
+| Summon Freely, with a swap | The summon bar is full from the start of the fight. Shiva is swapped for Ifrit, who does Hellfire and fights on; both costs are paid |
+| Ultimate on Arrival off | Shiva fights first, does Diamond Dust when her time is up, and leaves |
+| Dismiss Summon Command off, Summon Freely off | Summon Abilities lists only the summon's own two |
+| Gauge Starts by Itself, with Summon Gauge: At once | A summon can be called at the start of the fight |
+| Reset All | Asks first, then every setting is back to its default |
+| A fight after Reset All | No summon bar at the start. Once the gauge had filled (the harness started it), Shiva cost 16 MP, did her ultimate on arrival and fought on until the round ended |
+
 ## Not tested
 
-- 1.1.0: a fight with settings changed in reLink, and a 1.0 settings file kept through the update (the second was tested without the game).
-
+- 1.1.0: Several Summons per Battle, Summon Gauge: Faster with its speed, Summon Attack Pace and Damage Past 9,999 in a fight after a change on the page.
 - The Steam version in the game. The mod finds all of its code in all seven Steam versions, 1.001 to 1.007 (checked without running them).
 - Ramuh: not in the save we used.
 - INTERmission, story battles, and battles outside the Combat Simulator.
